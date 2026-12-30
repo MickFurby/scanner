@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Make an optional corrected PNG copy offline. Requires Pillow."""
 import argparse
 from pathlib import Path

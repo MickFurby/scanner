@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Check live duplex completion or summarise local scan logs without printing data."""
 import argparse
 from dataclasses import dataclass

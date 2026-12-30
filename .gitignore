@@ -2,6 +2,7 @@
 /*
 !/.gitignore
 !/README.md
+!/LICENSE
 !/COPYING.sane
 !/build-ix2500.sh
 !/duplex-batch.sh
@@ -32,3 +33,5 @@
 !/IMAGE.md
 !/CONNECTIVITY.md
 !/test_pipeline.py
+!/install-macos.sh
+!/RELEASE.md

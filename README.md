@@ -1,5 +1,7 @@
 # ScanSnap iX2500 on macOS
 
+For the macOS release candidate, start with [RELEASE.md](RELEASE.md).
+
 Experimental local USB workflow for A4 colour duplex at 300 dpi.
 Use test sheets first. Native greyscale has caused device errors.
 Wi-Fi and touchscreen initiation are untested.
@@ -47,6 +49,14 @@ with a raw directory containing numbered pairs starting at side-0001.png.
 Replay writes a new run and leaves the input untouched. All outputs,
 including logs and source paths, may contain private information.
 Git ignores everything except explicitly listed project files.
+
+## Licence
+
+ScanSnap Local's original source code, scripts, tests, workflow and documentation
+are licensed under the GNU General Public License, version 3 or any later
+version at your option (`GPL-3.0-or-later`). This includes the project's
+original contributions to the backend patch. See [LICENSE](LICENSE) for
+the full terms. The software comes without warranty.
 
 ## Upstream
 

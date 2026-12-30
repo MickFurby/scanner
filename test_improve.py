@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Optional offline synthetic chart tests."""
 from pathlib import Path
 import tempfile

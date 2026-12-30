@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Synthetic duplex fixtures. No scanner, Tesseract or private scans required."""
 from contextlib import redirect_stderr
 import hashlib

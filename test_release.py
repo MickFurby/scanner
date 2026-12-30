@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Synthetic snapshots. No local documents or credentials are needed."""
 import unittest
 from check_release import check

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Exercise the real JPEG compression and blank filter on synthetic A4 pages."""
 from pathlib import Path
 import subprocess

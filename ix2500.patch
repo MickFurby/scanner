@@ -1,6 +1,11 @@
 --- a/backend/fujitsu.c
 +++ b/backend/fujitsu.c
-@@ -6934,8 +6934,67 @@
+@@ -1,1 +1,4 @@
++/* Modified by the ScanSnap Local project on 2026-12-30 for iX2500 USB
++ * lamp handling, sequential duplex acquisition and image decoding.
++ * Original project additions are licensed under GPL-3.0-or-later. */
+ /* sane - Scanner Access Now Easy.
+@@ -6934,8 +6937,67 @@
  
    DBG (10, "update_u_params: finish\n");
    return ret;
@@ -68,7 +73,7 @@
  /*
   * Called by SANE when a page acquisition operation is to be started.
   * commands: scanner control (lampon), send (lut), send (dither),
-@@ -6951,6 +7010,8 @@
+@@ -6951,6 +7013,8 @@
    struct fujitsu *s = handle;
    SANE_Status ret = SANE_STATUS_GOOD;
  
@@ -77,7 +82,7 @@
    DBG (10, "sane_start: start\n");
    DBG (15, "started=%d, side=%d, source=%d\n", s->started, s->side, s->source);
  
-@@ -7081,7 +7142,17 @@
+@@ -7081,7 +7145,17 @@
        }
  
        /* turn lamp on */
@@ -96,7 +101,7 @@
        if (ret != SANE_STATUS_GOOD) {
          DBG (5, "sane_start: WARNING: cannot start lamp, ignoring\n");
        }
-@@ -7190,6 +7261,15 @@
+@@ -7190,6 +7264,15 @@
          s->buff_tot[SIDE_BACK] = 0;
        }
  
@@ -112,7 +117,7 @@
        /* first page of batch */
        /* make large buffer to hold the images */
        /* and set started flag */
-@@ -7214,12 +7294,22 @@
+@@ -7214,12 +7297,22 @@
  
    DBG (15, "started=%d, side=%d, source=%d\n", s->started, s->side, s->source);
  
@@ -136,7 +141,7 @@
  
      /* get image */
      while(!s->eof_rx[s->side] && !ret){
-@@ -7235,8 +7325,35 @@
+@@ -7235,8 +7328,35 @@
  
      DBG (5, "sane_start: OK: done buffering\n");
  
@@ -174,7 +179,7 @@
      if (ret != SANE_STATUS_GOOD) {
        DBG (5, "sane_start: ERROR: cannot get final pixelsize\n");
        goto errors;
-@@ -8108,6 +8225,7 @@
+@@ -8108,6 +8228,7 @@
    else if((s->source == SOURCE_ADF_DUPLEX || s->source == SOURCE_CARD_DUPLEX)
      && s->s_params.format != SANE_FRAME_JPEG
      && s->duplex_interlace == DUPLEX_INTERLACE_ALT
@@ -182,7 +187,7 @@
    ){
  
      /* buffer front side */
-@@ -8744,6 +8862,13 @@
+@@ -8744,6 +8865,13 @@
        NULL, 0,
        in, &inLen
      );

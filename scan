@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Scan or reprocess a duplex batch locally. Raw scans are always retained."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor

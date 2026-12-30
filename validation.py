@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Read-only checks for duplex batches before OCR or offline replay."""
 import hashlib
 from pathlib import Path

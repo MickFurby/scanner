@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Conservative blank-side filtering for the two observed iX2500 A4 widths."""
 import subprocess
 
