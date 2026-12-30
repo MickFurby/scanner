@@ -1,0 +1,11 @@
+# Only reviewed files belong in this checkout. Add exceptions individually.
+/*
+!/.gitignore
+!/README.md
+!/COPYING.sane
+!/build-ix2500.sh
+!/duplex-batch.sh
+!/ix2500.patch
+!/ix2500.sh
+!/scan
+!/test_replay.py

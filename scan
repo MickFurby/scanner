@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""Scan or reprocess a duplex batch locally. Raw scans are always retained."""
+import argparse
+from datetime import datetime
+from pathlib import Path
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parent
+
+
+def readable_pages(tsv, count):
+    """A recognised word or a confident single character protects a page."""
+    protected = set()
+    seen = set()
+    with tsv.open() as rows:
+        next(rows, None)
+        for row in rows:
+            fields = row.rstrip('\n').split('\t', 11)
+            if len(fields) != 12:
+                continue
+            page = int(fields[1]) - 1
+            if fields[0] == '1':
+                seen.add(page)
+            if fields[0] == '5' and fields[11].strip():
+                threshold = 60 if len(fields[11].strip()) > 1 else 80
+                if float(fields[10]) >= threshold:
+                    protected.add(page)
+    if seen != set(range(count)):
+        raise ValueError('OCR confidence page count mismatch')
+    return protected
+
+
+def looks_blank(jpg):
+    # Examine all channels, including the margins, at about 75 dpi.
+    # Keep dark marks, coloured ink and narrow strokes on pale paper.
+    ppm = subprocess.check_output(['djpeg', '-scale', '1/4', '-pnm', jpg])
+    magic, size, depth, rgb = ppm.split(b'\n', 3)
+    width, height = map(int, size.split())
+    if (magic != b'P6' or depth != b'255' or len(rgb) != width*height*3
+            or (width, height) not in ((616,877), (620,877))):
+        return False
+    if min(rgb) < 160 or sum(rgb) < 235 * len(rgb):
+        return False
+    # Count dark strokes with lighter pixels on both sides. This tolerates
+    # broad shadows from folds and diffuse print visible through the sheet.
+    for channel in range(3):
+        data = rgb[channel::3]
+        for gap in (2, 2*width):
+            strokes = 0
+            for i in range(gap, len(data)-gap):
+                if data[i] > 225 or (gap == 2 and not 2 <= i%width < width-2):
+                    continue
+                if min(data[i-gap], data[i+gap]) - data[i] >= 30:
+                    strokes += 1
+                    if strokes > 24:
+                        return False
+    return True
+
+
+def pdf_objects(source, count):
+    # Only read the classic xref table of the Tesseract PDF we just generated.
+    # Seek instead of loading the full uncompressed batch into memory.
+    source.seek(-100, 2)
+    xref = int(source.read().rsplit(b'startxref', 1)[1].split()[0])
+    source.seek(xref)
+    if source.readline().strip() != b'xref' or source.readline().split() != [b'0', str(10+3*count).encode()]:
+        raise ValueError('Unexpected Tesseract PDF layout')
+    source.readline()
+    order = sorted((int(source.readline().split()[0]), i) for i in range(1, 10+3*count))
+    objects = {}
+    for (off, i), end in zip(order, [x for x, _ in order[1:]] + [xref]):
+        if i >= 9 and (i-9) % 3 == 2:
+            continue  # PNG streams are replaced by JPEGs.
+        source.seek(off)
+        obj = source.read(end-off)
+        if not obj.startswith(f'{i} 0 obj'.encode()) or not obj.rstrip().endswith(b'endobj'):
+            raise ValueError('Invalid PDF object')
+        objects[i] = obj
+    return objects
+
+
+def write_pdf(path, objects, images, indices):
+    with path.open('xb') as out:
+        offsets = []
+        def add(obj):
+            offsets.append(out.tell())
+            out.write(obj)
+        out.write(b'%PDF-1.5\n%\xde\xad\xbe\xef\n')
+        add(objects[1])
+        kids = ' '.join(f'{9+3*i} 0 R' for i in range(len(indices)))
+        add(f'2 0 obj\n<< /Type /Pages /Count {len(indices)} /Kids [{kids}] >>\nendobj\n'.encode())
+        for i in range(3,9):
+            add(objects[i])
+        for position, i in enumerate(indices):
+            old, new = 9+3*i, 9+3*position
+            page = objects[old]
+            if b'/Type /Page\n' not in page or b'/Im1 ' not in page:
+                raise ValueError('Unsupported Tesseract page structure')
+            for j in (1,2):
+                ref = f' {old+j} 0 R'.encode()
+                if ref not in page:
+                    raise ValueError('Missing PDF page reference')
+                page = page.replace(ref, f' {new+j} 0 R'.encode())
+            add(re.sub(rb'^\d+', str(new).encode(), page))
+            add(re.sub(rb'^\d+', str(new+1).encode(), objects[old+1]))
+            jpg, width, height = images[i]
+            add((f'{new+2} 0 obj\n<< /Type /XObject /Subtype /Image /Width {width} /Height {height} '
+                 f'/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {jpg.stat().st_size} >>\nstream\n').encode())
+            with jpg.open('rb') as picture:
+                shutil.copyfileobj(picture, out)
+            out.write(b'\nendstream\nendobj\n')
+        xref, size = out.tell(), len(offsets)+1
+        out.write(f'xref\n0 {size}\n0000000000 65535 f \n'.encode())
+        for offset in offsets:
+            out.write(f'{offset:010d} 00000 n \n'.encode())
+        out.write(f'trailer\n<< /Size {size} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n'.encode())
+
+
+def process(raw, run, work, keep_blanks):
+    files = sorted(raw.glob('side-*.png'))
+    if not files or len(files)%2 or any(f.name != f'side-{n:04d}.png' or not f.stat().st_size
+                                        for n,f in enumerate(files,1)):
+        raise ValueError('Expected complete side-0001.png, side-0002.png pairs in ' + str(raw))
+    listing = work/'pages.txt'
+    listing.write_text(''.join(str(p)+'\n' for p in files))
+    subprocess.run(['tesseract', listing, work/'ocr', '-l','eng','--dpi','300','pdf','txt','tsv'], check=True)
+    text = (work/'ocr.txt').read_text()
+    pages = text.split('\f')
+    if len(pages)==len(files)+1 and not pages[-1].strip():
+        pages.pop()
+    if len(pages)!=len(files):
+        raise ValueError('OCR page count mismatch')
+    with (work/'ocr.pdf').open('rb') as source:
+        objects = pdf_objects(source, len(files))
+    images = []
+    for f in files:
+        jpg = work/f.with_suffix('.jpg').name
+        subprocess.run(['cjpeg','-quality','55','-optimize','-outfile',jpg,f],check=True)
+        with f.open('rb') as png:
+            png.seek(16)
+            images.append((jpg, int.from_bytes(png.read(4),'big'), int.from_bytes(png.read(4),'big')))
+    dest = work/'output'
+    dest.mkdir()
+    (dest/'documents').mkdir()
+    protected = set(range(len(files))) if keep_blanks else readable_pages(work/'ocr.tsv',len(files))
+    kept = []
+    summary = []
+    for i, (jpg, _, _) in enumerate(images):
+        sparse = len(pages[i].strip()) < 100
+        if i not in protected and sparse and looks_blank(jpg):
+            summary.append(f'Omitted blank side {i+1} ({files[i].name})')
+        else:
+            kept.append(i)
+            if sparse and not keep_blanks:
+                summary.append(f'Check sparse side {i+1} ({files[i].name}), retained')
+    if kept:
+        write_pdf(dest/'batch.pdf', objects, images, kept)
+        filtered = '\f'.join(pages[i] for i in kept)
+        (dest/'batch.txt').write_text(text if len(kept) == len(files) else filtered)
+        # Keep the entire batch together until boundaries are reviewed.
+        name = f'Review - pages 0001-{len(kept):04d}.pdf'
+        shutil.copyfile(dest/'batch.pdf', dest/'documents'/name)
+        summary.append(name)
+    else:
+        summary.append('All sides classified as blank. No PDF created. Use --keep-blanks to recover.')
+    (dest/'source.txt').write_text(str(raw)+'\n')
+    (dest/'index.txt').write_text('\n'.join(summary)+'\n')
+    dest.rename(run/'output')
+    print(*summary,sep='\n')
+    print('Saved',run/'output')
+
+
+def main():
+    os.umask(0o077)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--from-batch',type=Path,metavar='DIR',help='Use existing side-*.png files without accessing USB')
+    parser.add_argument('--keep-blanks', action='store_true', help='Include every scanned side, even if blank')
+    args = parser.parse_args()
+    for tool in ('cjpeg','tesseract','djpeg'):
+        if not shutil.which(tool):
+            parser.error(f'Missing {tool}')
+    if 'eng' not in subprocess.check_output(['tesseract','--list-langs'],text=True).splitlines():
+        parser.error('English OCR data is missing')
+    base = ROOT/'scans'
+    base.mkdir(exist_ok=True)
+    run = Path(tempfile.mkdtemp(prefix=datetime.now().strftime('%Y%m%d-%H%M%S-'),dir=base))
+    print('Batch directory',run,flush=True)
+    raw = args.from_batch.resolve() if args.from_batch else run/'raw'
+    if not args.from_batch:
+        subprocess.run(['sh',ROOT/'duplex-batch.sh',raw],check=True)
+    with tempfile.TemporaryDirectory(dir=run) as tmp:
+        process(raw,run,Path(tmp),args.keep_blanks)
+
+
+if __name__=='__main__':
+    try:
+        main()
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        raise SystemExit(f'Stopped. Original scans retained. {error}')
