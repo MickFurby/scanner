@@ -9,9 +9,14 @@ else
   mkdir "$run"
 fi
 echo "Saving both sides and log in $run"
+# The end-of-batch check parses scanimage's English status lines.
+export LC_ALL=C
 device=${IX2500_DEVICE:-}
 if [ -z "$device" ]; then
-  devices=$(sh ix2500.sh -f '%d%n' 2>"$run/discovery.log")
+  devices=$(sh ix2500.sh -f '%d%n' 2>"$run/discovery.log") || {
+    echo "Discovery failed. Check USB and the local discovery log before retrying." >&2
+    exit 1
+  }
   set --
   while IFS= read -r id; do
     case "$id" in
@@ -26,27 +31,14 @@ EOF
   fi
   device=$1
 fi
+interrupted() {
+  echo "Batch incomplete. Files retained in $run. Check the local scan.log and match completed pairs to the paper." >&2
+  echo "Clear any jam and wait for the home screen. Reload the batch in order and retry in a new run." >&2
+  exit 1
+}
+trap interrupted HUP INT TERM
 IX2500_SEQUENTIAL_DUPLEX=1 sh ix2500.sh -d "$device" \
   --source 'ADF Duplex' --mode Color --resolution 300 \
   --page-width 210 --page-height 297 -x 210 -y 297 \
-  --format=png --batch="$run/side-%04d.png" --batch-print 2>"$run/scan.log" || {
-  tail -n 12 "$run/scan.log" >&2
-  exit 1
-}
-grep 'iX2500: duplex pixels' "$run/scan.log" || {
-  echo "No duplex comparison recorded. Check $run/scan.log." >&2
-  exit 1
-}
-set -- "$run"/side-*.png
-while [ "$#" -gt 0 ]; do
-  if [ "$#" -lt 2 ] || [ ! -s "$1" ] || [ ! -s "$2" ]; then
-    echo "Incomplete front/back pair in $run." >&2
-    exit 1
-  fi
-  if cmp -s "$1" "$2"; then
-    echo "Duplicate images: $1 and $2" >&2
-    exit 1
-  fi
-  shift 2
-done
-if grep -q 'duplex pixels IDENTICAL' "$run/scan.log"; then exit 1; fi
+  --format=png --batch="$run/side-%04d.png" --batch-print 2>"$run/scan.log" || interrupted
+python3 reliability.py --check "$run" || interrupted

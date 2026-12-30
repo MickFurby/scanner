@@ -25,6 +25,8 @@ class Replay(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             scan = shutil.copy(Path(__file__).with_name("scan"), root)
+            for module in ('validation.py', 'blank.py', 'documents.py', 'reliability.py'):
+                shutil.copy(Path(__file__).with_name(module), root)
             raw = root / "raw"
             raw.mkdir()
             originals = {raw / "side-0001.png": white_page(2480),
