@@ -50,6 +50,14 @@ Replay writes a new run and leaves the input untouched. All outputs,
 including logs and source paths, may contain private information.
 Git ignores everything except explicitly listed project files.
 
+## Licence
+
+ScanSnap Local's original source code, scripts, tests, workflow and documentation
+are licensed under the GNU General Public License, version 3 or any later
+version at your option (`GPL-3.0-or-later`). This includes the project's
+original contributions to the backend patch. See [LICENSE](LICENSE) for
+the full terms. The software comes without warranty.
+
 ## Upstream
 
 `ix2500.patch` modifies the Fujitsu backend in

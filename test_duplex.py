@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Offline integration tests. Only a fake scanner runs in a temporary checkout."""
 import os
 from pathlib import Path

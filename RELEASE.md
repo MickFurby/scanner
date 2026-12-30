@@ -63,6 +63,6 @@ installation folder to Trash separately only when you no longer need them.
 For a failed setup, preserve the partial version directory under a different
 name before retrying. Never remove a directory containing your only copies.
 
-See INSTALL.md and COPYING.sane for upstream notices. The owner has yet to
-select distribution terms for the original project files. Keep this candidate
-private pending that decision and final release approval.
+Original project material is licensed under GPL-3.0-or-later. See LICENSE
+and README.md for the licence and scope, and INSTALL.md and COPYING.sane for
+the SANE notices. Public release approval is pending.

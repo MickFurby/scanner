@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Offline smoke test using only synthetic white A4 sides."""
 from pathlib import Path
 import shutil

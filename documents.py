@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Conservative grouping by physical sheet. No OCR-derived filenames."""
 import argparse
 import json

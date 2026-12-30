@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Optional end-to-end checks using generated pages and an independent reader."""
 import hashlib
 import json

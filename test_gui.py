@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Exercise the launcher without Tk, hardware or Finder."""
 from pathlib import Path
 import subprocess

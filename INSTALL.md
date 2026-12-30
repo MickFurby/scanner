@@ -51,10 +51,11 @@ CI checks the committed snapshot after publication. It cannot retract a leak.
 - The build downloads SANE separately. Homebrew supplies Python, pkgconf,
   libusb, libpng, jpeg-turbo, Tesseract and its English data. No dependency
   binaries, training data or compiled backend are part of this source tree.
-- The repository owner still needs to choose licensing terms for original
-  scripts, tests and documentation and confirm how the linking exception
-  applies to local modifications before a release. Review notices, dates of
-  changes and corresponding source for any later binary distribution.
+- Original ScanSnap Local material is licensed under GPL-3.0-or-later.
+  The installer copies LICENSE and COPYING.sane into the version directory.
+  The patch retains the upstream copyright and exception notice. It records
+  the date and scope of the local modifications in the patched source.
+  Review corresponding source and notices before distributing any binaries.
 
 ## Optional macOS window
 

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Optional local macOS controls for the existing duplex scan command."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
