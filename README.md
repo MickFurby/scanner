@@ -66,3 +66,70 @@ It generates two white pages in a temporary directory and checks omission,
 two-page recovery and unchanged originals. Blank detection only targets
 the two observed A4 widths (2464 and 2480 pixels at 3508 pixels high).
 Unexpected dimensions are retained for review.
+
+## Validating a batch
+
+Use `./scan --expected-sheets 4` when loading four sheets. The feeder still
+runs to exhaustion. A mismatch stops processing and preserves the raw files.
+Live checks expect SANE 1.4.0 with English status lines, a distinct comparison
+per pair, sequential page numbers, feeder exhaustion and matching final
+counts. A rejected cleanup command is reported separately. Always check
+that the panel returns to idle. To review prior runs locally, use
+`python3 reliability.py --check /path/to/run/raw` with one or more raw folders.
+
+On a jam or interruption, keep the entire run. Check for incomplete pairs,
+clear the feeder and wait for idle. Reload in order and use a new run. A
+replay with a scan log must also pass its completion checks. To recover
+verified complete pairs from an interrupted run, copy those pairs into
+a separate private folder, renumber consecutively starting at 0001, and
+replay with the verified sheet count. Identify the result as partial.
+
+Every replay checks PNG framing, checksums and consecutive side numbers.
+Repeated identical files warn because two blanks can be indistinguishable.
+To detect changes to the order of a **known** set of distinct sides,
+save the digests after manually verifying the reference order.
+
+```sh
+umask 077
+shasum -a 256 /path/to/raw/side-*.png | cut -d' ' -f1 > "$HOME/reference.sha256"
+./scan --from-batch /path/to/raw --manifest "$HOME/reference.sha256"
+```
+
+The manifest checks the exact same files. Independent rescans have different
+bytes. Use numbered originals to check physical order on fresh acquisitions.
+
+## OCR, splitting and review
+
+English is the default. For Dutch, install `brew install tesseract-lang`,
+check `tesseract --list-langs` for `nld`, and use `--language nld` or
+`--language eng+nld`. Missing data stops the run before feeding paper.
+
+```sh
+./scan --from-batch /path/to/raw --auto-split
+./scan --from-batch /path/to/raw --start-sheets 1,3 --names-file "$HOME/names.json"
+./scan --from-batch /path/to/raw --start-sheets 1 --keep-blanks
+```
+
+The default keeps a single review copy. Automatic mode proposes splits
+after fully omitted sheets and on fronts with a standalone first-page
+marker such as "Page 1 of 3" or "Pagina 1 van 3". Review the raw side ranges
+in the index. Explicit starts replace all guesses, using **physical sheet**
+numbers before blank removal. Start at 1 alone to merge. A private JSON
+file outside the checkout can supply names, e.g. `{"1":"First","3":"Second"}`.
+Only retained pages appear in the individual PDFs. Rerunning generates
+new output. Thin pencil marks can still disappear during downsampling,
+so retain originals and use `--keep-blanks` for sensitive material.
+
+## Performance and optional tools
+
+`output/timings.json` records counts and durations. Acquisition includes
+PNG creation by scanimage and is absent during replay. OCR and JPEG encoding
+overlap, so stage durations do not add up to elapsed time. PDF quality
+defaults to 55. Use `--jpeg-quality 40` for a smaller review copy and check
+legibility. OCR always reads original PNGs.
+
+See [installation, CI and the optional desktop window](INSTALL.md),
+[offline image experiments](IMAGE.md) and [connectivity research](CONNECTIVITY.md).
+For the expanded tests use a temporary virtual environment with Pillow and
+pypdf installed and run `python3 -m unittest discover -v` inside it. Dutch
+tests require the additional language data. No tests need a scanner.

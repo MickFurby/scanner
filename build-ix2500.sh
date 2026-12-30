@@ -1,17 +1,23 @@
 #!/bin/sh
 set -eu
+umask 077
 cd "$(dirname "$0")"
 root=$PWD
+for tool in brew pkg-config patch shasum make cc; do
+  command -v "$tool" >/dev/null || { echo "Missing $tool. See INSTALL.md." >&2; exit 1; }
+done
+pkg_path="$(brew --prefix libusb)/lib/pkgconfig:$(brew --prefix libpng)/lib/pkgconfig"
+export PKG_CONFIG_PATH="$pkg_path${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+pkg-config --exists libusb-1.0 libpng || { echo 'Missing libusb or libpng' >&2; exit 1; }
 archive=sane-backends-1.4.0.tar.gz
 digest=f99205c903dfe2fb8990f0c531232c9a00ec9c2c66ac7cb0ce50b4af9f407a72
 if [ ! -f "$archive" ]; then
   curl -fL --max-time 120 -o "$archive.part" "https://gitlab.com/-/project/429008/uploads/843c156420e211859e974f78f64c3ea3/$archive"
+  printf '%s  %s\n' "$digest" "$archive.part" | shasum -a 256 -c -
   mv "$archive.part" "$archive"
+else
+  printf '%s  %s\n' "$digest" "$archive" | shasum -a 256 -c -
 fi
-printf '%s  %s\n' "$digest" "$archive" | shasum -a 256 -c -
-command -v pkg-config >/dev/null || { echo 'Install pkgconf with brew install pkgconf first.' >&2; exit 1; }
-export PKG_CONFIG_PATH="$(brew --prefix libusb)/lib/pkgconfig:$(brew --prefix libpng)/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
-pkg-config --exists libusb-1.0 libpng || { echo 'Missing libusb or libpng' >&2; exit 1; }
 brew_root=$(brew --prefix)
 export CPPFLAGS="-I$brew_root/include ${CPPFLAGS:-}"
 export LDFLAGS="-L$brew_root/lib ${LDFLAGS:-}"
@@ -23,6 +29,7 @@ patch -p1 < "$root/ix2500.patch"
 export BACKENDS=fujitsu
 ./configure --prefix="$prefix" --sysconfdir="$prefix/etc" --enable-local-backends --with-usb=yes --without-gphoto2
 grep -q '^#define HAVE_LIBPNG 1' include/sane/config.h || { echo 'PNG support missing' >&2; exit 1; }
+grep -q '^#define HAVE_LIBUSB 1' include/sane/config.h || { echo 'USB support missing' >&2; exit 1; }
 make -j4
 make install
 conf="$prefix/etc/sane.d"
@@ -31,5 +38,6 @@ printf 'fujitsu\n' > "$conf/dll.conf"
 printf '# ScanSnap iX2500\nusb 0x05ca 0x031a\n' > "$conf/fujitsu.conf"
 "$prefix/bin/scanimage" -V
 strings "$prefix"/lib/sane/libsane-fujitsu*.so | grep 'skipping unsupported USB lamp'
-printf '%s\n' "$prefix" > "$root/ix2500-prefix"
+printf '%s\n' "$prefix" > "$work/ix2500-prefix"
+mv "$work/ix2500-prefix" "$root/ix2500-prefix"
 echo 'Local build complete. No scan was requested.'

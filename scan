@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """Scan or reprocess a duplex batch locally. Raw scans are always retained."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import json
+from time import perf_counter
+from blank import looks_blank
+from validation import validate_batch
+from documents import add_document_options, document_groups
 from datetime import datetime
 from pathlib import Path
 import os
@@ -32,33 +38,6 @@ def readable_pages(tsv, count):
     if seen != set(range(count)):
         raise ValueError('OCR confidence page count mismatch')
     return protected
-
-
-def looks_blank(jpg):
-    # Examine all channels, including the margins, at about 75 dpi.
-    # Keep dark marks, coloured ink and narrow strokes on pale paper.
-    ppm = subprocess.check_output(['djpeg', '-scale', '1/4', '-pnm', jpg])
-    magic, size, depth, rgb = ppm.split(b'\n', 3)
-    width, height = map(int, size.split())
-    if (magic != b'P6' or depth != b'255' or len(rgb) != width*height*3
-            or (width, height) not in ((616,877), (620,877))):
-        return False
-    if min(rgb) < 160 or sum(rgb) < 235 * len(rgb):
-        return False
-    # Count dark strokes with lighter pixels on both sides. This tolerates
-    # broad shadows from folds and diffuse print visible through the sheet.
-    for channel in range(3):
-        data = rgb[channel::3]
-        for gap in (2, 2*width):
-            strokes = 0
-            for i in range(gap, len(data)-gap):
-                if data[i] > 225 or (gap == 2 and not 2 <= i%width < width-2):
-                    continue
-                if min(data[i-gap], data[i+gap]) - data[i] >= 30:
-                    strokes += 1
-                    if strokes > 24:
-                        return False
-    return True
 
 
 def pdf_objects(source, count):
@@ -120,14 +99,11 @@ def write_pdf(path, objects, images, indices):
         out.write(f'trailer\n<< /Size {size} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n'.encode())
 
 
-def process(raw, run, work, keep_blanks):
-    files = sorted(raw.glob('side-*.png'))
-    if not files or len(files)%2 or any(f.name != f'side-{n:04d}.png' or not f.stat().st_size
-                                        for n,f in enumerate(files,1)):
-        raise ValueError('Expected complete side-0001.png, side-0002.png pairs in ' + str(raw))
+def recognise(files, work, language):
+    start = perf_counter()
     listing = work/'pages.txt'
     listing.write_text(''.join(str(p)+'\n' for p in files))
-    subprocess.run(['tesseract', listing, work/'ocr', '-l','eng','--dpi','300','pdf','txt','tsv'], check=True)
+    subprocess.run(['tesseract', listing, work/'ocr', '-l',language,'--dpi','300','pdf','txt','tsv'], check=True)
     text = (work/'ocr.txt').read_text()
     pages = text.split('\f')
     if len(pages)==len(files)+1 and not pages[-1].strip():
@@ -136,13 +112,38 @@ def process(raw, run, work, keep_blanks):
         raise ValueError('OCR page count mismatch')
     with (work/'ocr.pdf').open('rb') as source:
         objects = pdf_objects(source, len(files))
+    return text, pages, objects, perf_counter() - start
+
+
+def encode(files, work, quality):
+    start = perf_counter()
     images = []
     for f in files:
         jpg = work/f.with_suffix('.jpg').name
-        subprocess.run(['cjpeg','-quality','55','-optimize','-outfile',jpg,f],check=True)
+        subprocess.run(['cjpeg','-quality',str(quality),'-optimize','-outfile',jpg,f],check=True)
         with f.open('rb') as png:
             png.seek(16)
             images.append((jpg, int.from_bytes(png.read(4),'big'), int.from_bytes(png.read(4),'big')))
+    return images, perf_counter() - start
+
+
+def process(raw, run, work, args, started, timings):
+    stage = perf_counter()
+    files = validate_batch(raw, args.expected_sheets, args.manifest)
+    if args.from_batch and (raw/'scan.log').is_file():
+        from reliability import Result, inspect_log
+        result = Result()
+        inspect_log(raw/'scan.log', result)
+        if len(files) != result.pages:
+            raise ValueError('Replay side count disagrees with the acquisition log')
+    timings['validation'] = perf_counter() - stage
+    # Both stages read originals independently. Finish both before removing work.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        encoding = pool.submit(encode, files, work, args.jpeg_quality)
+        text, pages, objects, timings['ocr'] = recognise(files, work, args.language)
+        images, timings['jpeg'] = encoding.result()
+    stage = perf_counter()
+    keep_blanks = args.keep_blanks
     dest = work/'output'
     dest.mkdir()
     (dest/'documents').mkdir()
@@ -157,18 +158,30 @@ def process(raw, run, work, keep_blanks):
             kept.append(i)
             if sparse and not keep_blanks:
                 summary.append(f'Check sparse side {i+1} ({files[i].name}), retained')
+    timings['blank_filter'] = perf_counter() - stage
+    stage = perf_counter()
+    groups = document_groups(len(files), kept, pages, args)
     if kept:
         write_pdf(dest/'batch.pdf', objects, images, kept)
         filtered = '\f'.join(pages[i] for i in kept)
         (dest/'batch.txt').write_text(text if len(kept) == len(files) else filtered)
-        # Keep the entire batch together until boundaries are reviewed.
-        name = f'Review - pages 0001-{len(kept):04d}.pdf'
-        shutil.copyfile(dest/'batch.pdf', dest/'documents'/name)
-        summary.append(name)
+        for name, indices in groups:
+            path = dest/'documents'/name
+            if list(indices) == kept:
+                shutil.copyfile(dest/'batch.pdf', path)
+            else:
+                write_pdf(path, objects, images, indices)
+            summary.append(f'{name} (raw sides {indices[0]+1}–{indices[-1]+1})')
     else:
         summary.append('All sides classified as blank. No PDF created. Use --keep-blanks to recover.')
     (dest/'source.txt').write_text(str(raw)+'\n')
     (dest/'index.txt').write_text('\n'.join(summary)+'\n')
+    timings['pdf_and_output'] = perf_counter() - stage
+    timings['total'] = perf_counter() - started
+    (dest/'timings.json').write_text(json.dumps({
+        'sides': len(files), 'retained': len(kept),
+        'seconds': {k: round(v, 4) for k, v in timings.items()}
+    }, indent=2) + '\n')
     dest.rename(run/'output')
     print(*summary,sep='\n')
     print('Saved',run/'output')
@@ -179,21 +192,42 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--from-batch',type=Path,metavar='DIR',help='Use existing side-*.png files without accessing USB')
     parser.add_argument('--keep-blanks', action='store_true', help='Include every scanned side, even if blank')
+    parser.add_argument('--jpeg-quality', type=int, default=55, metavar='1-100',
+                        help='JPEG quality for PDF images only (default 55)')
+    parser.add_argument('--language', choices=('eng', 'nld', 'eng+nld'), default='eng')
+    parser.add_argument('--expected-sheets', type=int, help='Require this many complete duplex pairs')
+    parser.add_argument('--manifest', type=Path, help='Verify replay against ordered SHA-256 digests')
+    add_document_options(parser)
     args = parser.parse_args()
+    if not 1 <= args.jpeg_quality <= 100:
+        parser.error('JPEG quality must be between 1 and 100')
+    if args.expected_sheets is not None and args.expected_sheets < 1:
+        parser.error('Expected a positive sheet count')
+    if args.manifest and not args.from_batch:
+        parser.error('--manifest requires --from-batch')
+    started = perf_counter()
+    timings = {}
     for tool in ('cjpeg','tesseract','djpeg'):
         if not shutil.which(tool):
             parser.error(f'Missing {tool}')
-    if 'eng' not in subprocess.check_output(['tesseract','--list-langs'],text=True).splitlines():
-        parser.error('English OCR data is missing')
+    available = subprocess.check_output(['tesseract','--list-langs'],text=True).splitlines()
+    missing = set(args.language.split('+')).difference(available)
+    if missing:
+        parser.error('Missing OCR data: ' + ', '.join(sorted(missing)) +
+                     '. Check tesseract --list-langs or run brew install tesseract-lang')
     base = ROOT/'scans'
+    if base.is_symlink():
+        parser.error('Use a local scans directory inside this checkout')
     base.mkdir(exist_ok=True)
     run = Path(tempfile.mkdtemp(prefix=datetime.now().strftime('%Y%m%d-%H%M%S-'),dir=base))
     print('Batch directory',run,flush=True)
     raw = args.from_batch.resolve() if args.from_batch else run/'raw'
     if not args.from_batch:
+        stage = perf_counter()
         subprocess.run(['sh',ROOT/'duplex-batch.sh',raw],check=True)
+        timings['acquisition_including_png'] = perf_counter() - stage
     with tempfile.TemporaryDirectory(dir=run) as tmp:
-        process(raw,run,Path(tmp),args.keep_blanks)
+        process(raw, run, Path(tmp), args, started, timings)
 
 
 if __name__=='__main__':

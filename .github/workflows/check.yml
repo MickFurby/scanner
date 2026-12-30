@@ -1,0 +1,30 @@
+name: Scanner checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check tracked files
+        run: python3 check_release.py
+      - name: Install build and OCR tools
+        run: |
+          brew install python pkgconf libusb libpng jpeg-turbo tesseract
+          echo "$(brew --prefix jpeg-turbo)/bin" >> "$GITHUB_PATH"
+          brew list --versions python pkgconf libusb libpng jpeg-turbo tesseract
+      - name: Build the isolated USB backend
+        run: |
+          sh build-ix2500.sh
+          sh ix2500.sh -V
+          ./scan --help
+      - name: Run synthetic tests
+        run: |
+          python3 -m venv "$RUNNER_TEMP/test-env"
+          "$RUNNER_TEMP/test-env/bin/python" -m pip install --only-binary=:all: Pillow pypdf
+          "$RUNNER_TEMP/test-env/bin/python" -m unittest discover -v
