@@ -31,6 +31,15 @@ export BACKENDS=fujitsu
 ./configure --prefix="$prefix" --sysconfdir="$prefix/etc" --enable-local-backends --with-usb=yes --without-gphoto2
 grep -q '^#define HAVE_LIBPNG 1' include/sane/config.h || { echo 'PNG support missing' >&2; exit 1; }
 grep -q '^#define HAVE_LIBUSB 1' include/sane/config.h || { echo 'USB support missing' >&2; exit 1; }
+# Keep the installation prefix for the CLI. The native app sets both
+# search paths explicitly and must not contain developer directory names.
+if [ "${1:-}" = --native ]; then
+  for file in backend/Makefile sanei/Makefile; do
+    sed -i.bak 's|PATH_SANE_CONFIG_DIR=$(configdir)|PATH_SANE_CONFIG_DIR=/var/empty|g; /-DLIBDIR=/s|$(libdir)/sane|/var/empty|g' "$file"
+  done
+  grep -q 'DLIBDIR=.*var/empty' backend/Makefile
+  grep -q 'PATH_SANE_CONFIG_DIR=/var/empty' sanei/Makefile
+fi
 make -j4
 make install
 conf="$prefix/etc/sane.d"
@@ -41,5 +50,9 @@ printf '# ScanSnap iX2500\nusb 0x05ca 0x031a\n' > "$conf/fujitsu.conf"
 strings "$prefix"/lib/sane/libsane-fujitsu*.so | grep 'skipping unsupported USB lamp'
 strings "$prefix"/lib/sane/libsane-fujitsu*.so | grep 'converted packed front BGR to RGB'
 printf '%s\n' "$prefix" > "$work/ix2500-prefix"
-mv "$work/ix2500-prefix" "$root/ix2500-prefix"
+if [ "${1:-}" = --native ]; then
+  mv "$work/ix2500-prefix" "$root/ix2500-native-prefix"
+else
+  mv "$work/ix2500-prefix" "$root/ix2500-prefix"
+fi
 echo 'Local build complete. No scan was requested.'

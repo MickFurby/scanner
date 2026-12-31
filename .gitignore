@@ -45,3 +45,13 @@
 !/SIGNING.md
 !/recover_colour.py
 !/test_colour.py
+!/Native.swift
+!/build-native.sh
+!/NATIVE.md
+!/bundle-usb.sh
+!/USB.swift
+!/Editing.swift
+!/Imaging.swift
+!/NativeTests.swift
+!/bundle-notices.sh
+!/NOTICES.md
