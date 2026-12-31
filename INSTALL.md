@@ -57,9 +57,9 @@ CI checks the committed snapshot after publication. It cannot retract a leak.
   the date and scope of the local modifications in the patched source.
   Review corresponding source and notices before distributing any binaries.
 
-## Desktop preview
+## Desktop application
 
-Follow [RELEASE.md](RELEASE.md) to install the isolated preview. From a
+Follow [RELEASE.md](RELEASE.md) to install the isolated desktop application. From a
 development checkout, use a matching Python Tk package, create a virtual
 environment, install Pillow and pypdf, and run `python scanner_gui.py`.
 Run `SCANNER_WINDOW_TEST=1 python -m unittest discover` in a graphical login

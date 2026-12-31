@@ -1,6 +1,6 @@
 # Developer ID distribution checklist
 
-The 1.1 preview builds a per-user shell launcher with absolute paths to
+The 1.1 installer builds a per-user shell launcher with absolute paths to
 a local Python environment and Homebrew tools. It is unsigned. Signing
 the launcher alone would leave the external scripts and binaries outside
 the signed bundle. This checklist applies to a future standalone release.

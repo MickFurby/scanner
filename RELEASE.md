@@ -1,4 +1,4 @@
-# ScanSnap Local 1.1.0-dev
+# ScanSnap Local 1.1.0
 
 Local USB scanning and OCR for the ScanSnap iX2500 on Apple silicon macOS.
 This source package builds SANE on the Mac.
@@ -7,10 +7,10 @@ The generated launcher is unsigned and has not been notarised.
 
 ## Installation
 
-If you already use ScanSnap Local, you can keep that installation. The preview
+If you already use ScanSnap Local, you can keep that installation. Version 1.1
 has a separate name, build directory and scan history. It never migrates
-documents. This development build uses a local Python environment for Pillow.
-Run these commands from the preview checkout
+documents. This version uses a local Python environment for Pillow.
+Run these commands from the extracted source directory
 with Xcode Command Line Tools and Homebrew installed.
 
 ```sh
@@ -27,7 +27,7 @@ existing installation. The real scanner stays idle throughout setup.
 
 ## Review and export
 
-1. Open **ScanSnap Local Preview** in your home Applications folder.
+1. Open **ScanSnap Local 1.1** in your home Applications folder.
 2. Use **Open raw folder** to review an earlier batch containing numbered
    PNG pairs. For a live scan, connect one iX2500, load test sheets and
    click **Scan batch** once. The app captures A4 colour duplex at 300 dpi.
@@ -48,7 +48,7 @@ existing installation. The real scanner stays idle throughout setup.
    preview shows the original colour and rotation. Use **Export PDFs**,
    then **Show in Finder** and check the result.
 
-Find the preview in `~/.local/share/scansnap-local/1.1.0-dev`. Local scans are
+Find the installation in `~/.local/share/scansnap-local/1.1.0`. Local scans are
 stored under `scans` and default output under `exports`. **History** reopens
 originals from this installation. Unsaved edits are session-only. Use
 **Open raw folder** for a different installation. Keep raw files, logs,
@@ -69,8 +69,8 @@ PDFs and text private. No scans are sent to a remote service by the app.
 ## Recovery and removal
 
 Quit the app before changing it. Keep the installation at its original path.
-To roll back, use the original app. Before removing the preview, back up and
-verify both scans and exports folders. Move the preview launcher and its versioned
+To roll back, use the original app. Before removing version 1.1, back up and
+verify both scans and exports folders. Move the 1.1 launcher and its versioned
 installation folder to Trash separately only when you no longer need them.
 For a failed setup, preserve the partial version directory under a different
 name before retrying. Never remove a directory containing your only copies.

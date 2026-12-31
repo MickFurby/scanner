@@ -4,10 +4,10 @@
 set -eu
 umask 077
 cd "$(dirname "$0")"
-version=1.1.0-dev
+version=1.1.0
 parent="$HOME/.local/share/scansnap-local"
 root="$parent/$version"
-app="$HOME/Applications/ScanSnap Local Preview.app"
+app="$HOME/Applications/ScanSnap Local 1.1.app"
 case "$root" in
   *[[:space:]]*) echo "SANE requires an installation path without whitespace." >&2; exit 1 ;;
 esac
@@ -32,7 +32,7 @@ cp scan blank.py documents.py validation.py reliability.py scanner_gui.py \
    ix2500.sh duplex-batch.sh build-ix2500.sh ix2500.patch LICENSE COPYING.sane \
    README.md INSTALL.md RELEASE.md IMAGE.md CONNECTIVITY.md improve.py test_replay.py "$root/"
 cd "$root"
-# Tk comes from the matching Homebrew Python. Keep Pillow local to this preview.
+# Tk comes from the matching Homebrew Python. Keep Pillow local to this installation.
 python3 -I -m venv .venv
 export PATH="$root/.venv/bin:$PATH"
 python3 -I -m pip install --only-binary=:all: Pillow
@@ -48,8 +48,8 @@ app = Path(sys.argv[1])
 app.mkdir()
 mac = app / 'Contents' / 'MacOS'
 mac.mkdir(parents=True)
-info = dict(CFBundleExecutable='ScanSnapLocal', CFBundleIdentifier='local.scanner.ix2500.preview',
-            CFBundleName='ScanSnap Local Preview', CFBundlePackageType='APPL',
+info = dict(CFBundleExecutable='ScanSnapLocal', CFBundleIdentifier='local.scanner.ix2500.v11',
+            CFBundleName='ScanSnap Local 1.1', CFBundlePackageType='APPL',
             CFBundleVersion='1', CFBundleShortVersionString=sys.argv[2].split('-')[0],
             NSHighResolutionCapable=True)
 (app / 'Contents' / 'Info.plist').write_bytes(plistlib.dumps(info))
