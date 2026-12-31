@@ -1,6 +1,6 @@
 # ScanSnap iX2500 on macOS
 
-For macOS installation, start with [RELEASE.md](RELEASE.md).
+For the v1.1 desktop preview and installation, start with [RELEASE.md](RELEASE.md).
 
 Experimental local USB workflow for A4 colour duplex at 300 dpi.
 Use test sheets first. Native greyscale has caused device errors.
@@ -22,7 +22,7 @@ The build downloads SANE 1.4.0, verifies SHA-256 and builds inside this
 directory. Rebuild after moving it. English OCR data is required.
 PDF assembly expects the classic Tesseract PDF layout tested with 5.5.6.
 
-## Scanning
+## Command-line scanning
 
 Connect one iX2500 over USB, load the feeder and run `./scan` in Terminal.
 For multiple scanners, use `sh ix2500.sh -L` and set `IX2500_DEVICE`

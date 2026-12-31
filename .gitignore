@@ -35,3 +35,11 @@
 !/test_pipeline.py
 !/install-macos.sh
 !/RELEASE.md
+!/desktop.py
+!/editor.py
+!/exporter.py
+!/preview.py
+!/test_editor.py
+!/test_exporter.py
+!/test_preview.py
+!/SIGNING.md
