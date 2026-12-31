@@ -30,4 +30,6 @@ Use **Open PNGs** to review existing 300 dpi pages in natural path order. Openin
 
 A local test harness called the Swift capture and export functions directly with the bundled iX2500 driver. Three A4 sheets produced six validated sides and a six-page PDF. PDFKit found searchable text on all three fronts. The operator confirmed correct colours on pages 1, 3 and 5, correct order across all six pages and a normal touchscreen after scanning.
 
-The SwiftUI controls still need a live test using the steps above. Text presence alone does not establish OCR accuracy.
+## SwiftUI live result
+
+The operator completed a three-sheet scan, moved page 3 earlier and back, and exported through the SwiftUI window. The touchscreen returned to normal. All six PDF pages matched their corresponding original images in order when rendered at 320 × 452 in greyscale. PDFKit extracted letters on all six sides, including the backs. This confirms a searchable layer. OCR accuracy and the effect of show-through remain unverified.
