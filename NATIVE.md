@@ -25,3 +25,9 @@ The build runs synthetic checks for duplex completion, invalid batches, OCR, PDF
 4. Review pages with **Earlier**, **Later** and **Exclude**. Export to a new PDF filename and search for a known English word. Verify the PDF visually. OCR can miss faint text. Keep batches small because the PDF is assembled in memory.
 
 Use **Open PNGs** to review existing 300 dpi pages in natural path order. Opening or capturing another batch resets the review. Original images remain unchanged. Dutch OCR and automatic image correction are still pending.
+
+## Live result for 07c9f9e
+
+A local test harness called the Swift capture and export functions directly with the bundled iX2500 driver. Three A4 sheets produced six validated sides and a six-page PDF. PDFKit found searchable text on all three fronts. The operator confirmed correct colours on pages 1, 3 and 5, correct order across all six pages and a normal touchscreen after scanning.
+
+The SwiftUI controls still need a live test using the steps above. Text presence alone does not establish OCR accuracy.
