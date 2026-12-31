@@ -1,6 +1,6 @@
 # ScanSnap iX2500 on macOS
 
-For the native v2.0.0 release candidate, see [NATIVE.md](NATIVE.md) and [component notices](NOTICES.md). The Swift app uses Apple Vision and a bundled USB driver. It runs without Python or Homebrew.
+For the native v2.0.0 release, see [NATIVE.md](NATIVE.md) and [component notices](NOTICES.md). The Swift app uses Apple Vision and a bundled USB driver. It runs without Python or Homebrew.
 
 For the v1.1 desktop app and installation, start with [RELEASE.md](RELEASE.md).
 

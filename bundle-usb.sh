@@ -32,6 +32,15 @@ for binary in "$contents/MacOS/scanimage" "$libs/libsane.1.dylib" "$libs/libsane
     test -f "$libs/$target" || { echo "Missing $target" >&2; exit 1; }
     install_name_tool -change "$dep" "@loader_path/../Frameworks/$target" "$binary"
   done
+  # All bundled dependencies now use loader-relative paths. Remove
+  # redundant package-manager search paths and build-directory debug maps.
+  otool -l "$binary" | awk '$1 == "cmd" {rpath = ($2 == "LC_RPATH")} rpath && $1 == "path" {print $2}' |
+  while IFS= read -r path; do
+    case "$path" in
+      "$(brew --prefix)"/*) install_name_tool -delete_rpath "$path" "$binary" ;;
+    esac
+  done
+  strip -S "$binary"
   codesign --force --sign - "$binary"
 done
 env -i "$contents/MacOS/scanimage" -V
