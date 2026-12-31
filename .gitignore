@@ -43,3 +43,5 @@
 !/test_exporter.py
 !/test_preview.py
 !/SIGNING.md
+!/recover_colour.py
+!/test_colour.py

@@ -143,3 +143,28 @@ See [installation, CI and the optional desktop window](INSTALL.md),
 For the expanded tests use a temporary virtual environment with Pillow and
 pypdf installed and run `python3 -m unittest discover -v` inside it. Dutch
 tests require the additional language data. No tests need a scanner.
+
+## iX2500 duplex colour
+
+Rebuild the backend to correct red and blue channel order for the packed
+2480 × 3508 front window at 300 dpi. The conversion runs once during USB
+capture. The separate 2464-pixel planar decoder, rear side, and existing
+PNG files are unchanged. Replaying a PNG never swaps channels.
+
+If an older, unedited batch has reversed front colours, use the following
+command with Pillow installed. It requires the original complete scan log
+and creates a new batch folder. Choose a destination that does not exist.
+
+```sh
+python3 recover_colour.py /path/to/old/raw /path/to/corrected
+```
+
+Open the new `corrected/raw` folder in Preview or replay it with the CLI.
+Only old, logged packed fronts are converted. Other PNGs are copied exactly.
+The tool refuses logs with the new driver marker and leaves the legacy log
+behind so the corrected copy cannot be processed a second time by mistake.
+Do not pair a legacy log with edited images. To check a live build, scan
+a known duplex colour chart with orange, red, blue and neutral patches on
+both sides. Compare the raw PNGs, the review window and exported PDF with
+colour adjustment disabled. Channel order correction is separate from
+colour calibration and reverse-side show-through.

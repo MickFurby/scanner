@@ -28,7 +28,7 @@ mkdir -p "$parent" "$HOME/Applications"
 mkdir "$root"
 echo "Installing locally in $root"
 cp scan blank.py documents.py validation.py reliability.py scanner_gui.py \
-   editor.py preview.py exporter.py desktop.py \
+   editor.py preview.py exporter.py desktop.py recover_colour.py \
    ix2500.sh duplex-batch.sh build-ix2500.sh ix2500.patch LICENSE COPYING.sane \
    README.md INSTALL.md RELEASE.md IMAGE.md CONNECTIVITY.md improve.py test_replay.py "$root/"
 cd "$root"

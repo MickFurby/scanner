@@ -39,6 +39,7 @@ printf 'fujitsu\n' > "$conf/dll.conf"
 printf '# ScanSnap iX2500\nusb 0x05ca 0x031a\n' > "$conf/fujitsu.conf"
 "$prefix/bin/scanimage" -V
 strings "$prefix"/lib/sane/libsane-fujitsu*.so | grep 'skipping unsupported USB lamp'
+strings "$prefix"/lib/sane/libsane-fujitsu*.so | grep 'converted packed front BGR to RGB'
 printf '%s\n' "$prefix" > "$work/ix2500-prefix"
 mv "$work/ix2500-prefix" "$root/ix2500-prefix"
 echo 'Local build complete. No scan was requested.'
