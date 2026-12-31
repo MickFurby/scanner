@@ -1,6 +1,6 @@
 # ScanSnap iX2500 on macOS
 
-For the macOS release candidate, start with [RELEASE.md](RELEASE.md).
+For macOS installation, start with [RELEASE.md](RELEASE.md).
 
 Experimental local USB workflow for A4 colour duplex at 300 dpi.
 Use test sheets first. Native greyscale has caused device errors.

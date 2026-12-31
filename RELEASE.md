@@ -1,13 +1,13 @@
-# ScanSnap Local 1.0.0-rc.1
+# ScanSnap Local 1.0.0
 
-Local evaluation build for the ScanSnap iX2500 on Apple silicon macOS.
-Based on scanner main 3ff9553. This source package builds SANE on the Mac.
+Local USB scanning and OCR for the ScanSnap iX2500 on Apple silicon macOS.
+This source package builds SANE on the Mac.
 It requires network access during setup. Scanning and OCR run locally.
 The generated launcher is unsigned and has not been notarised.
 
 ## Installation
 
-If you already use ScanSnap Local, you can keep that installation. The RC
+If you already use ScanSnap Local, you can keep that installation. Version 1.0
 has a separate name, build directory and scan history. It never migrates
 documents. Check the downloaded ZIP against the separately supplied SHA-256
 file before extracting it. Run these commands in the extracted directory
@@ -27,7 +27,7 @@ existing installation. The real scanner stays idle throughout setup.
 
 ## First scan
 
-1. Open **ScanSnap Local RC** in your home Applications folder.
+1. Open **ScanSnap Local 1.0** in your home Applications folder.
 2. Connect one iX2500 by USB and load test sheets. The desktop defaults to
    A4, colour, 300 dpi and English. Select **Keep blank sides** if in doubt.
 3. Click **Scan batch** once. Wait for the feeder to empty and the panel
@@ -35,7 +35,7 @@ existing installation. The real scanner stays idle throughout setup.
 4. Click **Open output**. Check the PDF and index against the originals.
    A fully blank batch can have an index without a PDF.
 
-Find the installation in `~/.local/share/scansnap-local/1.0.0-rc.1`.
+Find the installation in `~/.local/share/scansnap-local/1.0.0`.
 Each run under its `scans` folder contains private files. Keep raw scans,
 OCR text, PDFs, discovery information and logs out of support reports.
 To use the optional command-line features, change into the installation
@@ -56,13 +56,13 @@ in INSTALL.md are for a full Git checkout.
 
 ## Recovery and removal
 
-Quit the RC before changing it. Keep the installation at its original path.
-To roll back, use the original app. Before removing the RC, back up and
-verify its entire scans folder. Move the RC launcher and its versioned
+Quit the app before changing it. Keep the installation at its original path.
+To roll back, use the original app. Before removing version 1.0, back up and
+verify its entire scans folder. Move the 1.0 launcher and its versioned
 installation folder to Trash separately only when you no longer need them.
 For a failed setup, preserve the partial version directory under a different
 name before retrying. Never remove a directory containing your only copies.
 
 Original project material is licensed under GPL-3.0-or-later. See LICENSE
 and README.md for the licence and scope, and INSTALL.md and COPYING.sane for
-the SANE notices. Public release approval is pending.
+the SANE notices.

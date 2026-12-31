@@ -4,10 +4,10 @@
 set -eu
 umask 077
 cd "$(dirname "$0")"
-version=1.0.0-rc.1
+version=1.0.0
 parent="$HOME/.local/share/scansnap-local"
 root="$parent/$version"
-app="$HOME/Applications/ScanSnap Local RC.app"
+app="$HOME/Applications/ScanSnap Local 1.0.app"
 case "$root" in
   *[[:space:]]*) echo "SANE requires an installation path without whitespace." >&2; exit 1 ;;
 esac
@@ -42,8 +42,8 @@ app = Path(sys.argv[1])
 app.mkdir()
 mac = app / 'Contents' / 'MacOS'
 mac.mkdir(parents=True)
-info = dict(CFBundleExecutable='ScanSnapLocal', CFBundleIdentifier='local.scanner.ix2500.rc',
-            CFBundleName='ScanSnap Local RC', CFBundlePackageType='APPL',
+info = dict(CFBundleExecutable='ScanSnapLocal', CFBundleIdentifier='local.scanner.ix2500.v1',
+            CFBundleName='ScanSnap Local 1.0', CFBundlePackageType='APPL',
             CFBundleVersion='1', CFBundleShortVersionString=sys.argv[2].split('-')[0],
             NSHighResolutionCapable=True)
 (app / 'Contents' / 'Info.plist').write_bytes(plistlib.dumps(info))
