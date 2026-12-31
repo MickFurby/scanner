@@ -40,9 +40,12 @@ for binary in "$app"/Contents/MacOS/* "$app"/Contents/Frameworks/*; do
   target=$(otool -arch arm64 -l "$binary" | awk '$1 == "minos" || $1 == "version" && previous == "LC_VERSION_MIN_MACOSX" {print $2; exit} $1 == "cmd" {previous = $2}')
   test -n "$target" || { echo 'Unknown deployment target.' >&2; exit 1; }
   minimum=$(printf '%s\n' "$minimum" "$target" | sort -V | tail -1)
-  if strings "$binary" | grep -F -e "$HOME/" -e "$brew_root/" -e "/ix-build."; then
+  # Inspect all bytes, including load commands and debug tables.
+  if LC_ALL=C grep -aqF -e "$HOME/" -e "$brew_root/" -e "/ix-build." "$binary"; then
     echo "Local build path in $(basename "$binary")." >&2
     exit 1
+  else
+    test "$?" -eq 1 || exit 1
   fi
 done
 plutil -replace LSMinimumSystemVersion -string "$minimum" "$app/Contents/Info.plist"
