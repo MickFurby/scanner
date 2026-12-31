@@ -45,3 +45,6 @@
 !/SIGNING.md
 !/recover_colour.py
 !/test_colour.py
+!/Native.swift
+!/build-native.sh
+!/NATIVE.md
