@@ -55,3 +55,7 @@ The operator completed a three-sheet scan, moved page 3 earlier and back, and ex
 ## SwiftUI sample test for f4293d9
 
 After the preview fix, the operator confirmed the orange sample appeared and the editing workflow worked as expected. The test covered rotation and undo on page 1, exclusion and restoration of page 2, and a split before page 3. Export with English + Dutch selected produced two PDFs with two pages and one page respectively.
+
+## Packaged 2.0.0 RC1 colour test
+
+The operator scanned three sheets through one instance of the packaged app with paper balance, deskew and greyscale disabled. All six PDF pages matched their corresponding PNGs in order at 320 × 452 in sRGB. PDFKit found text on every side. Visual checks confirmed the orange logo on page 1, the red logo on page 3 and the blue logo and headings on page 5. The touchscreen returned to normal. This verifies colour handling on the tested iX2500. OCR accuracy on reverse sides remains unverified.
