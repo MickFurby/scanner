@@ -1,13 +1,13 @@
 # ScanSnap Native preview
 
-This local SwiftUI prototype targets Apple silicon and macOS 14 or later. Build on the Mac used for testing. The minimum OS of the bundled libraries depends on the build machine. Keep the 1.1 installation available during testing.
+This local SwiftUI release candidate targets Apple silicon. The build sets the minimum macOS version to the highest requirement across the Swift executable, USB helper and bundled libraries. Check the version printed by the build before moving the app. Keep the 1.1 installation available during testing.
 
 ## Build and verify
 
 Use Xcode Command Line Tools and the Homebrew build dependencies in INSTALL.md for the patched SANE backend. Build in a checkout whose path contains no spaces or colons. Run the following in a normal macOS login session.
 
 ```sh
-sh build-ix2500.sh
+sh build-ix2500.sh --native
 sh build-native.sh
 "build/ScanSnap Native.app/Contents/MacOS/Scanner" --check-usb
 open "build/ScanSnap Native.app"

@@ -13,11 +13,26 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleIdentifier</key><string>local.scansnap.native.preview</string>
 <key>CFBundleName</key><string>ScanSnap Native</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>2.0.0</string>
+<key>CFBundleVersion</key><string>2.0.0fc1</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 </dict></plist>
 PLIST
 sh bundle-usb.sh
+# The helper and libraries may have higher deployment targets than Swift.
+minimum=14.0
+brew_root=$(brew --prefix)
+for binary in "$app"/Contents/MacOS/* "$app"/Contents/Frameworks/*; do
+  target=$(otool -arch arm64 -l "$binary" | awk '$1 == "minos" || $1 == "version" && previous == "LC_VERSION_MIN_MACOSX" {print $2; exit} $1 == "cmd" {previous = $2}')
+  test -n "$target" || { echo 'Unknown deployment target.' >&2; exit 1; }
+  minimum=$(printf '%s\n' "$minimum" "$target" | sort -V | tail -1)
+  if strings "$binary" | grep -F -e "$HOME/" -e "$brew_root/" -e "/ix-build."; then
+    echo "Local build path in $(basename "$binary")." >&2
+    exit 1
+  fi
+done
+plutil -replace LSMinimumSystemVersion -string "$minimum" "$app/Contents/Info.plist"
+echo "Minimum macOS $minimum"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
 "$app/Contents/MacOS/Scanner" --self-test

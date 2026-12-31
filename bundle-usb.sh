@@ -2,7 +2,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -eu
 cd "$(dirname "$0")"
-prefix=$(cat ix2500-prefix)
+if [ ! -f ix2500-native-prefix ]; then
+  echo 'Build the native backend first with sh build-ix2500.sh --native.' >&2
+  exit 1
+fi
+prefix=$(cat ix2500-native-prefix)
 contents="build/ScanSnap Native.app/Contents"
 libs="$contents/Frameworks"
 conf="$contents/Resources/sane.d"
