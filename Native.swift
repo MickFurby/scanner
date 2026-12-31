@@ -330,7 +330,7 @@ struct PagePreview: View {
     }
 }
 struct ScannerApp: App {
-    var body: some Scene { Window(CommandLine.arguments.contains("--demo") ? "ScanSnap Native · Sample pages" : "ScanSnap Native Preview", id: "review") { Review() } }
+    var body: some Scene { Window(CommandLine.arguments.contains("--demo") ? "ScanSnap Native · Sample pages" : "ScanSnap Native", id: "review") { Review() } }
 }
 
 @main
