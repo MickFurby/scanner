@@ -165,6 +165,7 @@ func testPreviewWindow() async throws {
     window.orderFrontRegardless()
 
     // Sample the app's own generated content, never the desktop.
+    var maxHits = 0
     func orangeVisible() throws -> Bool {
         view.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
@@ -173,8 +174,10 @@ func testPreviewWindow() async throws {
         if hosted {
             // Hosted display compositing can return an empty cache. Render
             // the mounted page with its actual SwiftUI layout instead.
-            guard page.size.width >= 200, page.size.height >= 100,
-                  let frame = ImageRenderer(content: page).cgImage else { return false }
+            guard page.size.width >= 200, page.size.height >= 100 else { return false }
+            let renderer = ImageRenderer(content: page)
+            renderer.proposedSize = ProposedViewSize(page.size)
+            guard let frame = renderer.cgImage else { return false }
             bitmap = NSBitmapImageRep(cgImage: frame)
         } else {
             guard let frame = view.bitmapImageRepForCachingDisplay(in: bounds) else { throw Failure.verification }
@@ -189,6 +192,7 @@ func testPreviewWindow() async throws {
                     color.greenComponent < 0.65 && color.blueComponent < 0.2 { hits += 1 }
             }
         }
+        maxHits = max(maxHits, hits)
         return hits > 15
     }
     var consecutive = 0, lastTransition = 0
@@ -202,6 +206,6 @@ func testPreviewWindow() async throws {
             return
         }
     }
-    print("Preview lifecycle events", transitions, "mounted", visible != nil)
+    print("Preview lifecycle events", transitions, "size", visible?.size ?? .zero, "peak orange samples", maxHits)
     throw Failure.verification
 }

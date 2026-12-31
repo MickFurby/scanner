@@ -213,7 +213,7 @@ struct Review: View {
                     } else {
                         Text("Select a page to review")
                     }
-                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                }.frame(minWidth: 360, maxWidth: .infinity, minHeight: 180, maxHeight: .infinity)
             }
             settings
             HStack {
@@ -303,7 +303,7 @@ struct PagePreview: View {
                     ScrollView([.horizontal, .vertical]) {
                         let size = CGSize(width: bounds.size.width * zoom, height: bounds.size.height * zoom)
                         let page = FittedPage(image: image, size: size)
-                        page.onAppear { previewChanged?(page) }
+                        page.onChange(of: size, initial: true) { _, _ in previewChanged?(page) }
                             .onDisappear { previewChanged?(nil) }
                     }
                 } else if let message = rendering.error {
