@@ -14,15 +14,29 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleName</key><string>ScanSnap Native</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>2.0.0</string>
-<key>CFBundleVersion</key><string>2.0.0fc1</string>
+<key>CFBundleVersion</key><string>2.0.0fc2</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 </dict></plist>
 PLIST
 sh bundle-usb.sh
+sh bundle-notices.sh
 # The helper and libraries may have higher deployment targets than Swift.
 minimum=14.0
 brew_root=$(brew --prefix)
 for binary in "$app"/Contents/MacOS/* "$app"/Contents/Frameworks/*; do
+  lipo -verify_arch arm64 "$binary"
+  otool -arch arm64 -L "$binary" | sed -n '2,$s/^[[:space:]]*\(.*\) (compatibility .*/\1/p' |
+  while IFS= read -r dependency; do
+    case "$dependency" in
+      /System/Library/*|/usr/lib/*) ;;
+      @loader_path/*)
+        test -f "$(dirname "$binary")/${dependency#@loader_path/}" || {
+          echo "Missing bundled library for $(basename "$binary")" >&2
+          exit 1
+        } ;;
+      *) echo "Unresolved dependency for $(basename "$binary")" >&2; exit 1 ;;
+    esac
+  done
   target=$(otool -arch arm64 -l "$binary" | awk '$1 == "minos" || $1 == "version" && previous == "LC_VERSION_MIN_MACOSX" {print $2; exit} $1 == "cmd" {previous = $2}')
   test -n "$target" || { echo 'Unknown deployment target.' >&2; exit 1; }
   minimum=$(printf '%s\n' "$minimum" "$target" | sort -V | tail -1)

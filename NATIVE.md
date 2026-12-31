@@ -59,3 +59,23 @@ After the preview fix, the operator confirmed the orange sample appeared and the
 ## Packaged 2.0.0 RC1 colour test
 
 The operator scanned three sheets through one instance of the packaged app with paper balance, deskew and greyscale disabled. All six PDF pages matched their corresponding PNGs in order at 320 × 452 in sRGB. PDFKit found text on every side. Visual checks confirmed the orange logo on page 1, the red logo on page 3 and the blue logo and headings on page 5. The touchscreen returned to normal. This verifies colour handling on the tested iX2500. OCR accuracy on reverse sides remains unverified.
+
+## Release preparation
+
+The second candidate build (2.0.0fc2) adds [component notices](NOTICES.md) and architecture and linkage checks. The original RC1 archives are unchanged. Build the native target from a clean checkout. Install the Xcode Command Line Tools and run `brew install pkgconf libusb libpng jpeg-turbo` before the build commands above.
+
+The local arm64 build on macOS 27.2.1 has the following deployment targets.
+
+| Binary | Minimum macOS |
+| --- | --- |
+| Swift executable | 14.0 |
+| libusb 1.0.30, libpng 1.6.59, libjpeg-turbo 3.2.2 | 27.0 |
+| SANE 1.4.0 helper, loader and patched Fujitsu driver | 27.2 |
+
+The complete local app requires macOS 27.2 or later on Apple silicon. Rebuilding on an older runner tests source compatibility. It cannot lower the requirements of a previously compiled bundle. CI builds from source and runs offline synthetic tests without scanner hardware. Dutch OCR depends on available Vision languages. Intel and older macOS binaries have not been qualified.
+
+### Before public binary distribution
+
+- Keep the exact project revision, patched SANE sources, build scripts, library sources and any package patches and build instructions together. Verify that the source package reproduces the components actually shipped and make corresponding source available alongside the binary. A GitHub source snapshot alone omits the downloaded dependencies.
+- Check the generated Licenses directory against the bundled components. Confirm replacement of the shared libusb library and document any signing steps for a modified build. See the [GPL](https://www.gnu.org/licenses/gpl-3.0.html), [LGPL](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html) and [libjpeg-turbo licensing notes](https://github.com/libjpeg-turbo/libjpeg-turbo/blob/main/LICENSE.md).
+- Test the final distribution build on the oldest supported OS and a physical iX2500. Verify the Developer ID signature, notarisation and Gatekeeper assessment before advertising a signed download. The current builds use local ad hoc signatures.

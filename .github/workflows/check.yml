@@ -29,3 +29,32 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/test-env"
           "$RUNNER_TEMP/test-env/bin/python" -m pip install --only-binary=:all: Pillow pypdf
           "$RUNNER_TEMP/test-env/bin/python" -m unittest discover -v
+
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check native build environment
+        run: |
+          test "$(uname -m)" = arm64
+          sw_vers -productVersion
+          xcrun swiftc --version
+          brew install pkgconf libusb libpng jpeg-turbo
+      - name: Build patched USB driver and native app
+        run: |
+          sh build-ix2500.sh --native
+          sh build-native.sh
+      - name: Verify relocatable app with synthetic inputs
+        run: |
+          app="$RUNNER_TEMP/Relocated Scanner.app"
+          ditto "build/ScanSnap Native.app" "$app"
+          codesign --verify --deep --strict "$app"
+          test -s "$app/Contents/Resources/Licenses/versions.txt"
+          env PATH=/usr/bin:/bin "$app/Contents/MacOS/Scanner" --self-test
