@@ -4,8 +4,8 @@ set -eu
 cd "$(dirname "$0")"
 app="build/ScanSnap Native.app"
 mkdir -p "$app/Contents/MacOS"
-xcrun swiftc -swift-version 5 -parse-as-library -target arm64-apple-macosx14.0 \
-  -module-cache-path "$PWD/build/modules" Native.swift USB.swift -o "$app/Contents/MacOS/Scanner"
+xcrun swiftc -O -swift-version 5 -parse-as-library -target arm64-apple-macosx14.0 \
+  -module-cache-path "$PWD/build/modules" Native.swift USB.swift Editing.swift Imaging.swift NativeTests.swift -o "$app/Contents/MacOS/Scanner"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>

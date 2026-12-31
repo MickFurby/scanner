@@ -13,7 +13,7 @@ sh build-native.sh
 open "build/ScanSnap Native.app"
 ```
 
-The build packages scanimage, the Fujitsu backend, SANE, libusb, libpng and libjpeg, then ad hoc signs the bundle. Runtime requires neither Python nor Homebrew. The app uses Apple Vision for English OCR and Core Graphics for PDF output. This is a local development build. Before binary distribution, review third-party notices and corresponding source, build paths, deployment targets, signing and notarisation.
+The build packages scanimage, the Fujitsu backend, SANE, libusb, libpng and libjpeg, then ad hoc signs the bundle. Runtime requires neither Python nor Homebrew. The app uses Apple Vision for local OCR and Core Graphics for PDF output. This is a local development build. Before binary distribution, review third-party notices and corresponding source, build paths, deployment targets, signing and notarisation.
 
 The build runs synthetic checks for duplex completion, invalid batches, OCR, PDFKit text extraction, page order and overwrite protection. The separate USB check expects one iX2500 and does not feed paper.
 
@@ -24,12 +24,30 @@ The build runs synthetic checks for duplex completion, invalid batches, OCR, PDF
 3. Check that the panel returns home, six sides appear in order and the front colours match. If scanning fails, check the paper and panel. Partial captures stay in their own folder. Reload the complete batch before retrying.
 4. Review pages with **Earlier**, **Later** and **Exclude**. Export to a new PDF filename and search for a known English word. Verify the PDF visually. OCR can miss faint text. Keep batches small because the PDF is assembled in memory.
 
-Use **Open PNGs** to review existing 300 dpi pages in natural path order. Opening or capturing another batch resets the review. Original images remain unchanged. Dutch OCR and automatic image correction are still pending.
+## Review and export
+
+Choose **Open PNGs** for 300 dpi images in natural filename order. **History** remembers the last ten successful native capture folders in local app preferences. Clearing history forgets the paths and keeps the originals. Opening a batch resets page edits. Reopen older batches with **Open PNGs**.
+
+- Check sides marked **Check blank** before exporting. They are initially excluded for recognised A4 scan sizes. Select **Restore** to keep faint writing or an intentional blank.
+- Move pages with **Earlier** and **Later**. **Rotate 90°** turns clockwise. **Undo** reverses a page edit. Zoom and **Fit** change only the view.
+- **Split before** starts another document. **Merge** removes the selected boundary. The marker moves with its page and survives exclusion. Empty documents are skipped.
+- Choose English, Dutch or both when offered by macOS Vision. Optional **Balance paper**, **Deskew** and **Greyscale** affect the preview, OCR input and PDF. Balance needs light paper. Deskew corrects angles up to four degrees when there is enough evidence. Original PNG files stay unchanged.
+- Choose a new filename on a local volume supporting hard links. With two documents, Document.pdf produces Document-01.pdf and Document-02.pdf. Existing names block export. Keep the app open until export finishes.
+
+### Try without a scanner
+
+Run the command below after building. It opens three synthetic pages in a separate window.
+
+```sh
+open -n "build/ScanSnap Native.app" --args --demo
+```
+
+Rotate page 1, then undo. Exclude and restore page 2. Split before page 3, select English + Dutch if available and export. Expect two PDFs with two pages and one page respectively. Search the second for Nederland.
 
 ## Live result for 07c9f9e
 
 A local test harness called the Swift capture and export functions directly with the bundled iX2500 driver. Three A4 sheets produced six validated sides and a six-page PDF. PDFKit found searchable text on all three fronts. The operator confirmed correct colours on pages 1, 3 and 5, correct order across all six pages and a normal touchscreen after scanning.
 
-## SwiftUI live result
+## Initial SwiftUI live result before the editing update
 
 The operator completed a three-sheet scan, moved page 3 earlier and back, and exported through the SwiftUI window. The touchscreen returned to normal. All six PDF pages matched their corresponding original images in order when rendered at 320 × 452 in greyscale. PDFKit extracted letters on all six sides, including the backs. This confirms a searchable layer. OCR accuracy and the effect of show-through remain unverified.

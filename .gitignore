@@ -50,3 +50,6 @@
 !/NATIVE.md
 !/bundle-usb.sh
 !/USB.swift
+!/Editing.swift
+!/Imaging.swift
+!/NativeTests.swift

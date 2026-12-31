@@ -17,10 +17,10 @@ func raster(_ url: URL, limit: Int? = nil) throws -> CGImage {
     return image
 }
 
-func drawPage(_ image: CGImage, in pdf: CGContext) throws {
+func drawPage(_ image: CGImage, in pdf: CGContext, language: Language) throws {
     let request = VNRecognizeTextRequest()
     request.recognitionLevel = .accurate
-    request.recognitionLanguages = ["en-US"]
+    request.recognitionLanguages = language.codes
     try VNImageRequestHandler(cgImage: image).perform([request])
 
     // Scanner batches use 300 dpi. Vision and PDF both start at bottom left.
@@ -50,60 +50,54 @@ func drawPage(_ image: CGImage, in pdf: CGContext) throws {
     pdf.endPage()
 }
 
-func export(_ urls: [URL], to destination: URL) throws {
+func export(_ pages: [Side], to destination: URL, options: Options, progress: () -> Void) throws {
     let data = NSMutableData()
-    guard !urls.isEmpty, let sink = CGDataConsumer(data: data),
+    guard !pages.isEmpty, let sink = CGDataConsumer(data: data),
           let pdf = CGContext(consumer: sink, mediaBox: nil, nil) else { throw Failure.pdf }
-    for url in urls {
-        try autoreleasepool { try drawPage(raster(url), in: pdf) }
+    for page in pages {
+        try autoreleasepool { try drawPage(prepared(page, options), in: pdf, language: options.language) }
+        progress()
     }
     pdf.closePDF()
     try (data as Data).write(to: destination, options: .withoutOverwriting)
 }
 
-func selfTest() throws {
-    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
-    defer { try? FileManager.default.removeItem(at: folder) }
-    let inputs = try ["ORANGE", "BLUE"].map { word -> URL in
-        let url = folder.appendingPathComponent(word + ".png")
-        guard let ctx = CGContext(data: nil, width: 1600, height: 600, bitsPerComponent: 8,
-                                  bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { throw Failure.image }
-        ctx.setFillColor(CGColor(gray: 1, alpha: 1))
-        ctx.fill(CGRect(x: 0, y: 0, width: 1600, height: 600))
-        ctx.textPosition = CGPoint(x: 100, y: 250)
-        CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(
-            string: "SCANNER " + word, attributes: [.font: CTFontCreateWithName(
-                "Helvetica" as CFString, 120, nil)])), ctx)
-        guard let image = ctx.makeImage(),
-              let sink = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)
-        else { throw Failure.image }
-        CGImageDestinationAddImage(sink, image, nil)
-        guard CGImageDestinationFinalize(sink) else { throw Failure.image }
-        return url
-    }
-    try USB.test(inputs, in: folder)
-    let output = folder.appendingPathComponent("result.pdf")
-    try export(inputs.reversed(), to: output)
-    guard let pdf = PDFDocument(url: output), pdf.pageCount == 2,
-          pdf.page(at: 0)?.string?.contains("BLUE") == true,
-          pdf.page(at: 1)?.string?.contains("ORANGE") == true else { throw Failure.verification }
-    do {
-        try export(inputs, to: output)
-        throw Failure.verification
-    } catch CocoaError.fileWriteFileExists {}
-    print("Native PNG import, page order, Vision OCR, PDF search and overwrite protection passed.")
-}
-
 @MainActor final class ReviewModel: ObservableObject {
-    @Published var pages: [URL] = []
+    @Published var batch = Batch([])
     @Published var selected: URL?
+    @Published var options = Options()
     @Published var busy = false
-    @Published var status = "Choose 300 dpi PNG pages for English OCR."
+    @Published var zoom = 1.0
+    @Published var status = "Scan sheets or open 300 dpi PNG pages."
+    @Published var recent: [URL] = (UserDefaults.standard.stringArray(forKey: "scanFolders") ?? []).map { URL(fileURLWithPath: $0) }.filter {
+        FileManager.default.fileExists(atPath: $0.path)
+    }
 
+    func load(_ urls: [URL], folder: URL? = nil) async {
+        busy = true
+        status = "Checking for blank sides…"
+        let next = await Task.detached { inspect(urls) }.value
+        batch = next
+        selected = urls.first
+        zoom = 1
+        if let folder {
+            recent = Array(([folder] + recent.filter { $0 != folder }).prefix(10))
+            UserDefaults.standard.set(recent.map(\.path), forKey: "scanFolders")
+        }
+        let blanks = next.pages.filter(\.blank).count
+        status = "\(urls.count) sides. \(blanks) possible blanks excluded. Review before export."
+        busy = false
+    }
+
+    func reopen(_ folder: URL) {
+        guard let urls = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            .filter({ $0.lastPathComponent.range(of: #"^side-[0-9]{4,}\.png$"#, options: .regularExpression) != nil })
+            .sorted(by: { $0.path.localizedStandardCompare($1.path) == .orderedAscending }),
+            !urls.isEmpty else { status = "Cannot reopen this batch."; return }
+        Task { await load(urls, folder: folder) }
+    }
 }
+
 struct Review: View {
     @StateObject private var model = ReviewModel()
     private func scan() {
@@ -121,9 +115,8 @@ struct Review: View {
             defer { model.busy = false }
             do {
                 let batch = try await Task.detached { try USB.scan(into: folder) }.value
-                model.pages = batch
-                model.selected = batch.first
-                model.status = "Captured \(batch.count) sides. Check the scanner has returned to its home screen."
+                await model.load(batch, folder: folder)
+                model.status += " Check the scanner panel."
             } catch {
                 if FileManager.default.fileExists(atPath: folder.path) {
                     model.status = "Incomplete scan. Check paper and panel. Partial files kept in \(folder.lastPathComponent)."
@@ -133,71 +126,187 @@ struct Review: View {
             }
         }
     }
-    var body: some View {
-        VStack {
-            HStack {
-                Button("Scan duplex…", action: scan)
-                Button("Open PNGs…") {
-                    let panel = NSOpenPanel()
-                    panel.allowedContentTypes = [.png]
-                    panel.allowsMultipleSelection = true
-                    guard panel.runModal() == .OK else { return }
-                    model.pages = panel.urls.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
-                    model.selected = model.pages.first
-                    model.status = "Review pages before exporting."
-                }
-                if let selected = model.selected, let index = model.pages.firstIndex(of: selected) {
-                    Button("Earlier") { model.pages.swapAt(index, index - 1) }.disabled(index == 0)
-                    Button("Later") { model.pages.swapAt(index, index + 1) }.disabled(index + 1 == model.pages.count)
-                    Button("Exclude") {
-                        model.pages.remove(at: index)
-                        self.model.selected = model.pages.first
-                    }
-                }
-                Spacer()
-                Button("Export searchable PDF…", action: save).disabled(model.pages.isEmpty)
+
+    private var index: Int? { model.batch.pages.firstIndex { $0.id == model.selected } }
+
+    private var actions: some View {
+        HStack {
+            Button("Scan duplex…", action: scan)
+            Button("Open PNGs…") {
+                let panel = NSOpenPanel()
+                panel.allowedContentTypes = [.png]
+                panel.allowsMultipleSelection = true
+                guard panel.runModal() == .OK else { return }
+                let urls = panel.urls.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+                Task { await model.load(urls) }
             }
+            Menu("History") {
+                ForEach(model.recent, id: \.self) { folder in
+                    Button(folder.lastPathComponent) { model.reopen(folder) }
+                }
+                Divider()
+                Button("Clear history") {
+                    model.recent = []
+                    UserDefaults.standard.removeObject(forKey: "scanFolders")
+                }
+            }.fixedSize().disabled(model.recent.isEmpty)
+            Spacer()
+            let count = model.batch.groups.count
+            Text("\(count) PDF\(count == 1 ? "" : "s")")
+            Button("Export searchable PDF…", action: save)
+                .disabled(count == 0).buttonStyle(.borderedProminent)
+        }
+    }
+
+    private var edits: some View {
+        HStack {
+            if let i = index {
+                let page = model.batch.pages[i]
+                Button("Earlier") { model.batch.edit(.earlier, at: i) }.disabled(i == 0)
+                Button("Later") { model.batch.edit(.later, at: i) }.disabled(i+1 == model.batch.pages.count)
+                Button("Rotate 90° ↻") { model.batch.edit(.rotate, at: i) }
+                Button(page.excluded ? "Restore" : "Exclude") { model.batch.edit(.toggle, at: i) }
+                Button(page.split ? "Merge" : "Split before") { model.batch.edit(.boundary, at: i) }
+                    .disabled(i == 0 && !page.split)
+            }
+            Button("Undo") { model.batch.undo() }.keyboardShortcut("z").disabled(!model.batch.canUndo)
+            Spacer()
+            Button("Fit") { model.zoom = 1 }
+            Slider(value: $model.zoom, in: 1...4).frame(width: 110).accessibilityLabel("Zoom")
+        }
+    }
+
+    private var settings: some View {
+        HStack(spacing: 18) {
+            Picker("OCR", selection: $model.options.language) {
+                ForEach(Language.supported, id: \.self) { lang in Text(lang.rawValue).tag(lang) }
+            }.fixedSize()
+            Toggle("Balance paper", isOn: $model.options.balance)
+            Toggle("Deskew", isOn: $model.options.deskew)
+            Toggle("Greyscale", isOn: $model.options.grey)
+            Spacer()
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            actions
+            edits
             HSplitView {
-                List(model.pages, id: \.self, selection: $model.selected) { url in
-                    Text(url.lastPathComponent)
-                }.frame(minWidth: 180, idealWidth: 220)
+                List(model.batch.pages, selection: $model.selected) { side in
+                    VStack(alignment: .leading) {
+                        if side.split { Label("New document", systemImage: "scissors").foregroundStyle(.blue) }
+                        Text(side.id.lastPathComponent).strikethrough(side.excluded)
+                        HStack {
+                            if side.turns != 0 { Text("\(side.turns * 90)°") }
+                            if side.blank { Text("Check blank") }
+                            if side.excluded { Text("Excluded") }
+                        }.font(.caption).foregroundStyle(.secondary)
+                    }.padding(.vertical, 3)
+                }.frame(minWidth: 190, idealWidth: 220)
                 Group {
-                    if let selected = model.selected, let preview = try? raster(selected, limit: 1800) {
-                        Image(decorative: preview, scale: 1).resizable().scaledToFit()
+                    if let i = index {
+                        let side = model.batch.pages[i]
+                        PagePreview(side: side, options: model.options, zoom: model.zoom)
+                            .id(side.id)
                     } else {
-                        Text(model.selected == nil ? "No page selected" : "Cannot read this PNG")
+                        Text("Select a page to review")
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            Text(model.status)
-        }.padding().frame(minWidth: 800, minHeight: 520).disabled(model.busy)
+            settings
+            HStack {
+                if model.busy { ProgressView().controlSize(.small) }
+                Text(model.status).foregroundStyle(.secondary)
+                Spacer()
+            }
+        }.padding().frame(minWidth: 900, minHeight: 560).disabled(model.busy)
+        .task {
+            guard CommandLine.arguments.contains("--demo"), model.batch.pages.isEmpty else { return }
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+                let urls = try samplePages(["SCANNER ORANGE", "SCANNER BLUE", "Goedemorgen Nederland"], in: folder)
+                await model.load(urls)
+                model.status = "Three sample pages. Edits affect only the preview and exported PDFs."
+            } catch { model.status = "Unable to prepare sample pages." }
+        }
     }
 
-    // Save the current review independently of the original PNG files.
     private func save() {
+        let groups = model.batch.groups
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.pdf]
         panel.nameFieldStringValue = "Document.pdf"
+        if groups.count > 1 {
+            panel.message = "Use a base name. \(groups.count) PDFs will be numbered -01, -02 and so on."
+        }
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        let options = model.options
+        let count = groups.reduce(0) { $0 + $1.count }
         model.busy = true
         model.status = "Recognising text locally…"
-        let batch = model.pages
+        let state = model
         Task {
+            defer { state.busy = false }
             do {
-                try await Task.detached { try export(batch, to: url) }.value
-                model.status = "Saved \(batch.count) pages."
+                try await Task.detached {
+                    try publish(groups, to: url, options: options) { n in
+                        DispatchQueue.main.async { state.status = "Processed \(n) of \(count) pages." }
+                    }
+                }.value
+                state.status = "Saved \(count) pages across \(groups.count) PDF files."
             } catch CocoaError.fileWriteFileExists {
-                model.status = "File already exists. Choose a new filename."
+                state.status = "File already exists. Choose a new filename."
+            } catch CorrectionError.darkPaper {
+                state.status = "Could not identify white paper. Turn off Balance paper and retry."
             } catch {
-                model.status = "Export failed. Check the images and destination."
+                state.status = "Export failed. Check the images and use a writable local folder supporting hard links."
             }
-            model.busy = false
         }
     }
 }
 
+@MainActor final class Rendering: ObservableObject {
+    @Published var image: CGImage?
+    @Published var error: String?
+}
+
+struct PagePreview: View {
+    let side: Side
+    let options: Options
+    let zoom: Double
+    @StateObject private var rendering = Rendering()
+    private struct Key: Equatable { let turns: Int; let options: Options }
+    var body: some View {
+        Group {
+            if let image = rendering.image {
+                GeometryReader { bounds in
+                    ScrollView([.horizontal, .vertical]) {
+                        Image(decorative: image, scale: 1).resizable().scaledToFit()
+                            .frame(width: bounds.size.width * zoom, height: bounds.size.height * zoom)
+                    }
+                }
+            } else if let message = rendering.error {
+                Text(message)
+            } else { ProgressView() }
+        }.task(id: Key(turns: side.turns, options: options)) {
+            rendering.image = nil
+            rendering.error = nil
+            let page = side, settings = options
+            do {
+                let result = try await Task.detached { try prepared(page, settings) }.value
+                if !Task.isCancelled { rendering.image = result }
+            } catch {
+                if !Task.isCancelled {
+                    rendering.error = error is CorrectionError ? "Turn off Balance paper for this image." : "Cannot read the selected PNG."
+                }
+            }
+        }
+    }
+}
 struct ScannerApp: App {
-    var body: some Scene { Window("ScanSnap Native Preview", id: "review") { Review() } }
+    var body: some Scene { Window(CommandLine.arguments.contains("--demo") ? "ScanSnap Native · Sample pages" : "ScanSnap Native Preview", id: "review") { Review() } }
 }
 
 @main
