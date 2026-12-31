@@ -277,20 +277,31 @@ struct PagePreview: View {
     let options: Options
     let zoom: Double
     @StateObject private var rendering = Rendering()
-    private struct Key: Equatable { let turns: Int; let options: Options }
+    private struct Key: Equatable {
+        let url: URL
+        let turns: Int
+        let options: Options
+    }
+
     var body: some View {
-        Group {
-            if let image = rendering.image {
-                GeometryReader { bounds in
+        // Keep the task on a stable parent. A Group distributes it to each
+        // conditional child, restarting the load when the spinner disappears.
+        GeometryReader { bounds in
+            ZStack {
+                if let image = rendering.image {
                     ScrollView([.horizontal, .vertical]) {
                         Image(decorative: image, scale: 1).resizable().scaledToFit()
                             .frame(width: bounds.size.width * zoom, height: bounds.size.height * zoom)
                     }
+                } else if let message = rendering.error {
+                    Text(message)
+                } else {
+                    ProgressView("Loading page…")
                 }
-            } else if let message = rendering.error {
-                Text(message)
-            } else { ProgressView() }
-        }.task(id: Key(turns: side.turns, options: options)) {
+            }
+            .frame(width: bounds.size.width, height: bounds.size.height)
+        }
+        .task(id: Key(url: side.id, turns: side.turns, options: options)) {
             rendering.image = nil
             rendering.error = nil
             let page = side, settings = options
@@ -312,6 +323,16 @@ struct ScannerApp: App {
 @main
 enum Entry {
     @MainActor static func main() throws {
+        if CommandLine.arguments.contains("--test-preview") {
+            guard CommandLine.arguments.contains("--demo") else { exit(2) }
+            let app = NSApplication.shared
+            Task { @MainActor in
+                do { try await testPreviewWindow(); exit(0) }
+                catch { print("Preview test failed", error); exit(1) }
+            }
+            app.run()
+            return
+        }
         if CommandLine.arguments.contains("--self-test") {
             do { try selfTest() } catch { print("Self-test failed", error); exit(1) }
         } else {

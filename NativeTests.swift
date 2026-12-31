@@ -134,3 +134,46 @@ func samplePages(_ words: [String], in folder: URL) throws -> [URL] {
         return url
     }
 }
+
+// Exercise the complete split view. Decoding a CGImage alone cannot detect a
+// loader that clears its own result each time the image appears.
+@MainActor
+func testPreviewWindow() async throws {
+    let bounds = NSRect(x: 0, y: 0, width: 1024, height: 720)
+    let window = NSWindow(contentRect: bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    defer { window.close() }
+    let view = NSHostingView(rootView: Review())
+    view.sizingOptions = []
+    view.frame = bounds
+    window.contentView = view
+    window.setContentSize(bounds.size)
+    window.setFrameOrigin(NSPoint(x: -10000, y: -10000))
+    window.orderFrontRegardless()
+
+    // Sample the app's own generated content, never the desktop.
+    func orangeVisible() throws -> Bool {
+        view.layoutSubtreeIfNeeded()
+        guard let bitmap = view.bitmapImageRepForCachingDisplay(in: bounds) else { throw Failure.verification }
+        view.cacheDisplay(in: bounds, to: bitmap)
+        var hits = 0
+        for y in stride(from: 0, to: bitmap.pixelsHigh, by: 6) {
+            for x in stride(from: bitmap.pixelsWide / 4, to: bitmap.pixelsWide, by: 6) {
+                guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                if color.redComponent > 0.85 && color.greenComponent > 0.25 &&
+                    color.greenComponent < 0.65 && color.blueComponent < 0.2 { hits += 1 }
+            }
+        }
+        return hits > 15
+    }
+    var consecutive = 0
+    for _ in 0..<25 {
+        try await Task.sleep(nanoseconds: 200_000_000)
+        consecutive = try orangeVisible() ? consecutive + 1 : 0
+        if consecutive == 4 {
+            print("SwiftUI sample page remained visible across four frames.")
+            return
+        }
+    }
+    throw Failure.verification
+}

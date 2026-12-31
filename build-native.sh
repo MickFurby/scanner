@@ -21,3 +21,4 @@ sh bundle-usb.sh
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
 "$app/Contents/MacOS/Scanner" --self-test
+"$app/Contents/MacOS/Scanner" --demo --test-preview
