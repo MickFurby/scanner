@@ -4,10 +4,10 @@
 set -eu
 umask 077
 cd "$(dirname "$0")"
-version=1.0.0
+version=1.1.0
 parent="$HOME/.local/share/scansnap-local"
 root="$parent/$version"
-app="$HOME/Applications/ScanSnap Local 1.0.app"
+app="$HOME/Applications/ScanSnap Local 1.1.app"
 case "$root" in
   *[[:space:]]*) echo "SANE requires an installation path without whitespace." >&2; exit 1 ;;
 esac
@@ -28,9 +28,15 @@ mkdir -p "$parent" "$HOME/Applications"
 mkdir "$root"
 echo "Installing locally in $root"
 cp scan blank.py documents.py validation.py reliability.py scanner_gui.py \
+   editor.py preview.py exporter.py desktop.py recover_colour.py \
    ix2500.sh duplex-batch.sh build-ix2500.sh ix2500.patch LICENSE COPYING.sane \
    README.md INSTALL.md RELEASE.md IMAGE.md CONNECTIVITY.md improve.py test_replay.py "$root/"
 cd "$root"
+# Tk comes from the matching Homebrew Python. Keep Pillow local to this installation.
+python3 -I -m venv .venv
+export PATH="$root/.venv/bin:$PATH"
+python3 -I -m pip install --only-binary=:all: Pillow
+python3 -I -c 'import tkinter; from PIL import Image, ImageTk'
 sh build-ix2500.sh
 sh ix2500.sh -V
 ./scan --help >/dev/null
@@ -42,8 +48,8 @@ app = Path(sys.argv[1])
 app.mkdir()
 mac = app / 'Contents' / 'MacOS'
 mac.mkdir(parents=True)
-info = dict(CFBundleExecutable='ScanSnapLocal', CFBundleIdentifier='local.scanner.ix2500.v1',
-            CFBundleName='ScanSnap Local 1.0', CFBundlePackageType='APPL',
+info = dict(CFBundleExecutable='ScanSnapLocal', CFBundleIdentifier='local.scanner.ix2500.v11',
+            CFBundleName='ScanSnap Local 1.1', CFBundlePackageType='APPL',
             CFBundleVersion='1', CFBundleShortVersionString=sys.argv[2].split('-')[0],
             NSHighResolutionCapable=True)
 (app / 'Contents' / 'Info.plist').write_bytes(plistlib.dumps(info))
@@ -51,6 +57,7 @@ launcher = mac / 'ScanSnapLocal'
 launcher.write_text(f"""#!/bin/sh
 set -eu
 umask 077
+unset PYTHONHOME PYTHONPATH
 export PATH={shlex.quote(os.environ['PATH'])}
 cd {shlex.quote(str(Path.cwd()))}
 exec {shlex.quote(sys.executable)} -E -s scanner_gui.py

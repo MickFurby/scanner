@@ -1,11 +1,12 @@
 --- a/backend/fujitsu.c
 +++ b/backend/fujitsu.c
-@@ -1,1 +1,4 @@
+@@ -1,1 +1,5 @@
 +/* Modified by the ScanSnap Local project on 2026-12-30 for iX2500 USB
 + * lamp handling, sequential duplex acquisition and image decoding.
++ * 2026-12-31: correct packed iX2500 duplex front colour order.
 + * Original project additions are licensed under GPL-3.0-or-later. */
  /* sane - Scanner Access Now Easy.
-@@ -6934,8 +6937,67 @@
+@@ -6934,8 +6938,98 @@
  
    DBG (10, "update_u_params: finish\n");
    return ret;
@@ -43,6 +44,37 @@
 +  return width;
 +}
 +
++/* Only the packed duplex front in the inspected A4 profile is BGR.
++ * Never reorder a decoded planar frame or change the rear window. */
++static int
++ix2500_front_rgb(unsigned char *data, size_t size, int duplex_front, int planar_width)
++{
++  size_t i;
++  if (!duplex_front || planar_width || size != 7440 * 3508)
++    return 0;
++  for (i = 0; i < size; i += 3) {
++    unsigned char blue = data[i];
++    data[i] = data[i + 2];
++    data[i + 2] = blue;
++  }
++  return 1;
++}
++
++/* A repeated packed frame must still be rejected after front conversion. */
++static int
++ix2500_same_frame(const unsigned char *front, const unsigned char *back, size_t size)
++{
++  size_t i;
++  if (!memcmp(front, back, size))
++    return 1;
++  if (size != 7440 * 3508)
++    return 0;
++  for (i = 0; i < size; i += 3)
++    if (front[i] != back[i+2] || front[i+1] != back[i+1] || front[i+2] != back[i])
++      return 0;
++  return 1;
++}
++
 +/* Use separate scanner windows only for the opt-in iX2500 profile. */
 +static int
 +ix2500_duplex(struct fujitsu *s)
@@ -73,7 +105,7 @@
  /*
   * Called by SANE when a page acquisition operation is to be started.
   * commands: scanner control (lampon), send (lut), send (dither),
-@@ -6951,6 +7013,8 @@
+@@ -6951,6 +7045,8 @@
    struct fujitsu *s = handle;
    SANE_Status ret = SANE_STATUS_GOOD;
  
@@ -82,7 +114,7 @@
    DBG (10, "sane_start: start\n");
    DBG (15, "started=%d, side=%d, source=%d\n", s->started, s->side, s->source);
  
-@@ -7081,7 +7145,17 @@
+@@ -7081,7 +7177,17 @@
        }
  
        /* turn lamp on */
@@ -101,7 +133,7 @@
        if (ret != SANE_STATUS_GOOD) {
          DBG (5, "sane_start: WARNING: cannot start lamp, ignoring\n");
        }
-@@ -7190,6 +7264,15 @@
+@@ -7190,6 +7296,15 @@
          s->buff_tot[SIDE_BACK] = 0;
        }
  
@@ -117,7 +149,7 @@
        /* first page of batch */
        /* make large buffer to hold the images */
        /* and set started flag */
-@@ -7214,12 +7297,22 @@
+@@ -7214,12 +7329,22 @@
  
    DBG (15, "started=%d, side=%d, source=%d\n", s->started, s->side, s->source);
  
@@ -141,7 +173,7 @@
  
      /* get image */
      while(!s->eof_rx[s->side] && !ret){
-@@ -7235,8 +7328,35 @@
+@@ -7235,8 +7360,38 @@
  
      DBG (5, "sane_start: OK: done buffering\n");
  
@@ -159,7 +191,10 @@
 +      /* The previous side may have used a different layout. */
 +      s->u_params.pixels_per_line = s->s_params.pixels_per_line;
 +      s->u_params.bytes_per_line = s->s_params.bytes_per_line;
-+      if (width) {
++      if (ix2500_front_rgb(s->buffers[side], s->buff_rx[side],
++            s->source == SOURCE_ADF_DUPLEX && side == SIDE_FRONT, width)) {
++        DBG(5, "iX2500: converted packed front BGR to RGB\n");
++      } else if (width) {
 +        s->u_params.pixels_per_line = width;
 +        s->u_params.bytes_per_line = 3 * width;
 +        s->bytes_rx[side] = s->buff_rx[side] = 3 * width * s->s_params.lines;
@@ -169,7 +204,7 @@
 +      }
 +      if (s->source == SOURCE_ADF_DUPLEX && side == SIDE_BACK) {
 +        int same = s->buff_rx[SIDE_FRONT] == s->buff_rx[SIDE_BACK] &&
-+          !memcmp(s->buffers[SIDE_FRONT], s->buffers[SIDE_BACK], s->buff_rx[SIDE_BACK]);
++          ix2500_same_frame(s->buffers[SIDE_FRONT], s->buffers[SIDE_BACK], s->buff_rx[SIDE_BACK]);
 +        DBG(5, "iX2500: duplex pixels %s\n", same ? "IDENTICAL" : "distinct");
 +      }
 +    } else {
@@ -179,7 +214,7 @@
      if (ret != SANE_STATUS_GOOD) {
        DBG (5, "sane_start: ERROR: cannot get final pixelsize\n");
        goto errors;
-@@ -8108,6 +8228,7 @@
+@@ -8108,6 +8263,7 @@
    else if((s->source == SOURCE_ADF_DUPLEX || s->source == SOURCE_CARD_DUPLEX)
      && s->s_params.format != SANE_FRAME_JPEG
      && s->duplex_interlace == DUPLEX_INTERLACE_ALT
@@ -187,7 +222,7 @@
    ){
  
      /* buffer front side */
-@@ -8744,6 +8865,13 @@
+@@ -8744,6 +8900,13 @@
        NULL, 0,
        in, &inLen
      );

@@ -1,4 +1,4 @@
-# ScanSnap Local 1.0.0
+# ScanSnap Local 1.1.0
 
 Local USB scanning and OCR for the ScanSnap iX2500 on Apple silicon macOS.
 This source package builds SANE on the Mac.
@@ -7,10 +7,10 @@ The generated launcher is unsigned and has not been notarised.
 
 ## Installation
 
-If you already use ScanSnap Local, you can keep that installation. Version 1.0
+If you already use ScanSnap Local, you can keep that installation. Version 1.1
 has a separate name, build directory and scan history. It never migrates
-documents. Check the downloaded ZIP against the separately supplied SHA-256
-file before extracting it. Run these commands in the extracted directory
+documents. This version uses a local Python environment for Pillow.
+Run these commands from the extracted source directory
 with Xcode Command Line Tools and Homebrew installed.
 
 ```sh
@@ -25,22 +25,34 @@ SANE 1.4.0, applies the USB patch, builds into a private directory and runs
 an offline test before creating the launcher. It refuses to replace an
 existing installation. The real scanner stays idle throughout setup.
 
-## First scan
+## Review and export
 
-1. Open **ScanSnap Local 1.0** in your home Applications folder.
-2. Connect one iX2500 by USB and load test sheets. The desktop defaults to
-   A4, colour, 300 dpi and English. Select **Keep blank sides** if in doubt.
-3. Click **Scan batch** once. Wait for the feeder to empty and the panel
-   to return home. If the device stalls, stop and check the raw files.
-4. Click **Open output**. Check the PDF and index against the originals.
-   A fully blank batch can have an index without a PDF.
+1. Open **ScanSnap Local 1.1** in your home Applications folder.
+2. Use **Open raw folder** to review an earlier batch containing numbered
+   PNG pairs. For a live scan, connect one iX2500, load test sheets and
+   click **Scan batch** once. The app captures A4 colour duplex at 300 dpi.
+   Wait for the feeder to empty and the panel to return home.
+3. Select thumbnails to review both sides. Zoom and drag to inspect details.
+   Suspected blank sides start excluded. Check them carefully and select
+   **Restore** to include them. Blank detection in the editor runs before OCR.
+4. Use **Move up**, **Move down**, **Rotate 90°** and **Exclude** to edit the
+   output. **Undo** reverses the last edit. **Split before** starts a document
+   at the selected side. Choose **Merge back** on that side to remove the
+   boundary. Boundaries move with their side even when it is excluded.
+5. Enter a filename without its extension. The default destination is the
+   private exports folder. Choose a local folder supporting hard links if
+   you need another destination. Avoid shared or synced folders for private
+   scans. Multiple PDFs get numbered suffixes. Existing files are preserved.
+6. Choose English, Dutch or both. For Dutch install `brew install tesseract-lang`.
+   Colour balance, deskew and greyscale apply to exported copies. The
+   preview shows the original colour and rotation. Use **Export PDFs**,
+   then **Show in Finder** and check the result.
 
-Find the installation in `~/.local/share/scansnap-local/1.0.0`.
-Each run under its `scans` folder contains private files. Keep raw scans,
-OCR text, PDFs, discovery information and logs out of support reports.
-To use the optional command-line features, change into the installation
-directory and follow README.md. The automated development checks described
-in INSTALL.md are for a full Git checkout.
+Find the installation in `~/.local/share/scansnap-local/1.1.0`. Local scans are
+stored under `scans` and default output under `exports`. **History** reopens
+originals from this installation. Unsaved edits are session-only. Use
+**Open raw folder** for a different installation. Keep raw files, logs,
+PDFs and text private. No scans are sent to a remote service by the app.
 
 ## Changes and limits
 
@@ -57,8 +69,8 @@ in INSTALL.md are for a full Git checkout.
 ## Recovery and removal
 
 Quit the app before changing it. Keep the installation at its original path.
-To roll back, use the original app. Before removing version 1.0, back up and
-verify its entire scans folder. Move the 1.0 launcher and its versioned
+To roll back, use the original app. Before removing version 1.1, back up and
+verify both scans and exports folders. Move the 1.1 launcher and its versioned
 installation folder to Trash separately only when you no longer need them.
 For a failed setup, preserve the partial version directory under a different
 name before retrying. Never remove a directory containing your only copies.

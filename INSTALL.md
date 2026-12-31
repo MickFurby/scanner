@@ -57,14 +57,12 @@ CI checks the committed snapshot after publication. It cannot retract a leak.
   the date and scope of the local modifications in the patched source.
   Review corresponding source and notices before distributing any binaries.
 
-## Optional macOS window
+## Desktop application
 
-After the backend build, check for Tk with `python3 -c 'import tkinter'`.
-If missing, install the Tk formula matching your Homebrew Python version,
-for example `brew install python-tk@3.15` for Python 3.15. Keep the JPEG
-tools on PATH and run `python3 scanner_gui.py` from Terminal.
-
-Load the feeder and choose **Scan batch** once. The window runs the same
-local USB command with English OCR and can retain blank sides. Wait for
-completion before closing. **Open output** reveals the completed folder
-in Finder, including the index for review. No web server is started.
+Follow [RELEASE.md](RELEASE.md) to install the isolated desktop application. From a
+development checkout, use a matching Python Tk package, create a virtual
+environment, install Pillow and pypdf, and run `python scanner_gui.py`.
+Run `SCANNER_WINDOW_TEST=1 python -m unittest discover` in a graphical login
+session to exercise the actual window with generated pages. The regular
+headless suite skips this window test. See [SIGNING.md](SIGNING.md) for
+the remaining distribution requirements.
