@@ -24,7 +24,7 @@ sh bundle-notices.sh
 minimum=14.0
 brew_root=$(brew --prefix)
 for binary in "$app"/Contents/MacOS/* "$app"/Contents/Frameworks/*; do
-  lipo -verify_arch arm64 "$binary"
+  lipo "$binary" -verify_arch arm64
   otool -arch arm64 -L "$binary" | sed -n '2,$s/^[[:space:]]*\(.*\) (compatibility .*/\1/p' |
   while IFS= read -r dependency; do
     case "$dependency" in

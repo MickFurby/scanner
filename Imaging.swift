@@ -59,6 +59,13 @@ func inspect(_ urls: [URL]) -> Batch {
     return Batch(urls, blanks: blanks)
 }
 
+func luminance(_ red: UInt8, _ green: UInt8, _ blue: UInt8) -> Int {
+    let r = 30 * Int(red)
+    let g = 59 * Int(green)
+    let b = 11 * Int(blue)
+    return r + g + b
+}
+
 // Project ink onto rows and accept a tilt only when alignment improves by over 5%.
 func tilt(_ image: CGImage) throws -> Double {
     let scale = min(1, 720 / Double(image.width), 960 / Double(image.height))
@@ -66,7 +73,7 @@ func tilt(_ image: CGImage) throws -> Double {
     let rgb = try pixels(image, width: w, height: h)
     var ink = [(Double, Double)]()
     for i in stride(from: 0, to: rgb.count, by: 4) {
-        if 30*Int(rgb[i]) + 59*Int(rgb[i+1]) + 11*Int(rgb[i+2]) < 14500 {
+        if luminance(rgb[i], rgb[i+1], rgb[i+2]) < 14500 {
             ink.append((Double(i/4 % w), Double(i/4 / w)))
         }
     }
@@ -110,7 +117,7 @@ func correct(_ image: CGImage, turns: Int, options: Options) throws -> CGImage {
         }
         if options.grey {
             for i in stride(from: 0, to: w*h*4, by: 4) {
-                let v = UInt8((30*Int(p[i]) + 59*Int(p[i+1]) + 11*Int(p[i+2]) + 50)/100)
+                let v = UInt8((luminance(p[i], p[i+1], p[i+2]) + 50)/100)
                 p[i] = v
                 p[i+1] = v
                 p[i+2] = v
