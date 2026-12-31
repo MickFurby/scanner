@@ -99,6 +99,7 @@ func export(_ pages: [Side], to destination: URL, options: Options, progress: ()
 }
 
 struct Review: View {
+    var previewChanged: ((FittedPage?) -> Void)? = nil
     @StateObject private var model = ReviewModel()
     private func scan() {
         let panel = NSOpenPanel()
@@ -207,7 +208,7 @@ struct Review: View {
                 Group {
                     if let i = index {
                         let side = model.batch.pages[i]
-                        PagePreview(side: side, options: model.options, zoom: model.zoom)
+                        PagePreview(previewChanged: previewChanged, side: side, options: model.options, zoom: model.zoom)
                             .id(side.id)
                     } else {
                         Text("Select a page to review")
@@ -272,7 +273,17 @@ struct Review: View {
     @Published var error: String?
 }
 
+struct FittedPage: View {
+    let image: CGImage
+    let size: CGSize
+    var body: some View {
+        Image(decorative: image, scale: 1).resizable().scaledToFit()
+            .frame(width: size.width, height: size.height)
+    }
+}
+
 struct PagePreview: View {
+    var previewChanged: ((FittedPage?) -> Void)? = nil
     let side: Side
     let options: Options
     let zoom: Double
@@ -290,8 +301,10 @@ struct PagePreview: View {
             ZStack {
                 if let image = rendering.image {
                     ScrollView([.horizontal, .vertical]) {
-                        Image(decorative: image, scale: 1).resizable().scaledToFit()
-                            .frame(width: bounds.size.width * zoom, height: bounds.size.height * zoom)
+                        let size = CGSize(width: bounds.size.width * zoom, height: bounds.size.height * zoom)
+                        let page = FittedPage(image: image, size: size)
+                        page.onAppear { previewChanged?(page) }
+                            .onDisappear { previewChanged?(nil) }
                     }
                 } else if let message = rendering.error {
                     Text(message)

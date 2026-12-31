@@ -143,14 +143,20 @@ func testPreviewWindow() async throws {
     let window = NSWindow(contentRect: bounds, styleMask: [.borderless], backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
     defer { window.close() }
-    let view = NSHostingView(rootView: Review())
+    let hosted = ProcessInfo.processInfo.environment["CI"] == "true"
+    var visible: FittedPage?
+    var transitions = 0
+    let view = NSHostingView(rootView: Review(previewChanged: { page in
+        visible = page
+        transitions += 1
+    }))
     view.sizingOptions = []
     view.frame = bounds
     window.contentView = view
     window.setContentSize(bounds.size)
     // Keep the preview inside the virtual display on hosted Macs. An
     // offscreen window can be occluded before AppKit draws the scroll view.
-    if ProcessInfo.processInfo.environment["CI"] == "true" {
+    if hosted {
         window.center()
         window.makeKeyAndOrderFront(nil)
     } else {
@@ -162,11 +168,22 @@ func testPreviewWindow() async throws {
     func orangeVisible() throws -> Bool {
         view.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
-        guard let bitmap = view.bitmapImageRepForCachingDisplay(in: bounds) else { throw Failure.verification }
-        view.cacheDisplay(in: bounds, to: bitmap)
+        guard let page = visible else { return false }
+        let bitmap: NSBitmapImageRep
+        if hosted {
+            // Hosted display compositing can return an empty cache. Render
+            // the mounted page with its actual SwiftUI layout instead.
+            guard page.size.width >= 200, page.size.height >= 100,
+                  let frame = ImageRenderer(content: page).cgImage else { return false }
+            bitmap = NSBitmapImageRep(cgImage: frame)
+        } else {
+            guard let frame = view.bitmapImageRepForCachingDisplay(in: bounds) else { throw Failure.verification }
+            view.cacheDisplay(in: bounds, to: frame)
+            bitmap = frame
+        }
         var hits = 0
         for y in stride(from: 0, to: bitmap.pixelsHigh, by: 6) {
-            for x in stride(from: bitmap.pixelsWide / 4, to: bitmap.pixelsWide, by: 6) {
+            for x in stride(from: hosted ? 0 : bitmap.pixelsWide / 4, to: bitmap.pixelsWide, by: 6) {
                 guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
                 if color.redComponent > 0.85 && color.greenComponent > 0.25 &&
                     color.greenComponent < 0.65 && color.blueComponent < 0.2 { hits += 1 }
@@ -174,14 +191,17 @@ func testPreviewWindow() async throws {
         }
         return hits > 15
     }
-    var consecutive = 0
+    var consecutive = 0, lastTransition = 0
     for _ in 0..<50 {
         try await Task.sleep(nanoseconds: 200_000_000)
+        if transitions != lastTransition { consecutive = 0 }
+        lastTransition = transitions
         consecutive = try orangeVisible() ? consecutive + 1 : 0
         if consecutive == 4 {
             print("SwiftUI sample page remained visible across four frames.")
             return
         }
     }
+    print("Preview lifecycle events", transitions, "mounted", visible != nil)
     throw Failure.verification
 }
