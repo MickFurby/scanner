@@ -51,3 +51,7 @@ A local test harness called the Swift capture and export functions directly with
 ## Initial SwiftUI live result before the editing update
 
 The operator completed a three-sheet scan, moved page 3 earlier and back, and exported through the SwiftUI window. The touchscreen returned to normal. All six PDF pages matched their corresponding original images in order when rendered at 320 × 452 in greyscale. PDFKit extracted letters on all six sides, including the backs. This confirms a searchable layer. OCR accuracy and the effect of show-through remain unverified.
+
+## SwiftUI sample test for f4293d9
+
+After the preview fix, the operator confirmed the orange sample appeared and the editing workflow worked as expected. The test covered rotation and undo on page 1, exclusion and restoration of page 2, and a split before page 3. Export with English + Dutch selected produced two PDFs with two pages and one page respectively.
