@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent
-SOURCE = re.compile(r'(?:[\w-]+\.(?:md|sh|py|patch)|Native\.swift|scan|LICENSE|COPYING\.sane|\.gitignore|\.github/workflows/check\.yml)')
+SOURCE = re.compile(r'(?:[\w-]+\.(?:md|sh|py|patch)|USB\.swift|Native\.swift|scan|LICENSE|COPYING\.sane|\.gitignore|\.github/workflows/check\.yml)')
 SENSITIVE = re.compile(
     r'/(?:Users|home)/[^/\s]+/|/opt/' r'homebrew/|fujitsu:ScanSnap iX2500:\d+'
     r'|-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:gh[pousr]_|github_pat_)[\w-]{20,}'

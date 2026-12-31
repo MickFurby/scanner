@@ -1,16 +1,27 @@
 # ScanSnap Native preview
 
-This local SwiftUI prototype targets Apple silicon on macOS 14 or later. It uses Apple Vision for English text recognition and Core Graphics for searchable PDF output. It runs without Python or Homebrew. The original 1.1 workflow still handles scanner capture.
+This local SwiftUI prototype targets Apple silicon and macOS 14 or later. Build on the Mac used for testing. The minimum OS of the bundled libraries depends on the build machine. Keep the 1.1 installation available during testing.
 
-Build with the Xcode Command Line Tools in a normal macOS login session.
+## Build and verify
+
+Use Xcode Command Line Tools and the Homebrew build dependencies in INSTALL.md for the patched SANE backend. Build in a checkout whose path contains no spaces or colons. Run the following in a normal macOS login session.
 
 ```sh
+sh build-ix2500.sh
 sh build-native.sh
+"build/ScanSnap Native.app/Contents/MacOS/Scanner" --check-usb
 open "build/ScanSnap Native.app"
 ```
 
-The script compiles and ad hoc signs the app. It uses two temporary synthetic PNGs to test recognition, reversed page order, PDFKit text extraction and refusal to overwrite an existing file. Restricted environments can prevent Vision from running.
+The build packages scanimage, the Fujitsu backend, SANE, libusb, libpng and libjpeg, then ad hoc signs the bundle. Runtime requires neither Python nor Homebrew. The app uses Apple Vision for English OCR and Core Graphics for PDF output. This is a local development build. Before binary distribution, review third-party notices and corresponding source, build paths, deployment targets, signing and notarisation.
 
-Select **Open PNGs** and choose 300 dpi scan sides. Files start in natural path order. Use **Earlier**, **Later** and **Exclude** to adjust the export. Reopening the files resets the selection. Originals stay untouched. Export to a new local filename. The app holds the PDF in memory until export, so use small batches. Review the output because OCR can miss text.
+The build runs synthetic checks for duplex completion, invalid batches, OCR, PDFKit text extraction, page order and overwrite protection. The separate USB check expects one iX2500 and does not feed paper.
 
-The preview has no direct USB capture, Dutch OCR or automatic image correction. The next step is to bundle the patched SANE driver with its native dependencies and verify duplex colours, interrupted scans and panel recovery on the iX2500. Keep the 1.1 installation for scanning during development.
+## Live test
+
+1. Close other scanner apps. Load three non-sensitive A4 sheets with known front and back markers and colour samples.
+2. Choose **Scan duplex…** and select a private local parent folder. **Start duplex scan** captures 300 dpi colour PNGs in a new Scan- folder. Keep the window open.
+3. Check that the panel returns home, six sides appear in order and the front colours match. If scanning fails, check the paper and panel. Partial captures stay in their own folder. Reload the complete batch before retrying.
+4. Review pages with **Earlier**, **Later** and **Exclude**. Export to a new PDF filename and search for a known English word. Verify the PDF visually. OCR can miss faint text. Keep batches small because the PDF is assembled in memory.
+
+Use **Open PNGs** to review existing 300 dpi pages in natural path order. Opening or capturing another batch resets the review. Original images remain unchanged. Dutch OCR and automatic image correction are still pending.

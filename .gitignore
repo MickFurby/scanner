@@ -48,3 +48,5 @@
 !/Native.swift
 !/build-native.sh
 !/NATIVE.md
+!/bundle-usb.sh
+!/USB.swift

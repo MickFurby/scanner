@@ -84,6 +84,7 @@ func selfTest() throws {
         guard CGImageDestinationFinalize(sink) else { throw Failure.image }
         return url
     }
+    try USB.test(inputs, in: folder)
     let output = folder.appendingPathComponent("result.pdf")
     try export(inputs.reversed(), to: output)
     guard let pdf = PDFDocument(url: output), pdf.pageCount == 2,
@@ -105,9 +106,37 @@ func selfTest() throws {
 }
 struct Review: View {
     @StateObject private var model = ReviewModel()
+    private func scan() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = "Start duplex scan"
+        panel.message = "Load A4 sheets and choose where to keep the original colour pages. A new folder will be created. Scanning replaces the current review."
+        guard panel.runModal() == .OK, let parent = panel.url else { return }
+        let folder = parent.appendingPathComponent("Scan-" + UUID().uuidString)
+        model.busy = true
+        model.status = "Scanning both sides at 300 dpi. Keep this window open."
+        Task {
+            defer { model.busy = false }
+            do {
+                let batch = try await Task.detached { try USB.scan(into: folder) }.value
+                model.pages = batch
+                model.selected = batch.first
+                model.status = "Captured \(batch.count) sides. Check the scanner has returned to its home screen."
+            } catch {
+                if FileManager.default.fileExists(atPath: folder.path) {
+                    model.status = "Incomplete scan. Check paper and panel. Partial files kept in \(folder.lastPathComponent)."
+                } else {
+                    model.status = "Cannot start. Check that one iX2500 is connected and the folder is writable."
+                }
+            }
+        }
+    }
     var body: some View {
         VStack {
             HStack {
+                Button("Scan duplex…", action: scan)
                 Button("Open PNGs…") {
                     let panel = NSOpenPanel()
                     panel.allowedContentTypes = [.png]
@@ -144,6 +173,7 @@ struct Review: View {
         }.padding().frame(minWidth: 800, minHeight: 520).disabled(model.busy)
     }
 
+    // Save the current review independently of the original PNG files.
     private func save() {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.pdf]
@@ -176,6 +206,11 @@ enum Entry {
         if CommandLine.arguments.contains("--self-test") {
             do { try selfTest() } catch { print("Self-test failed", error); exit(1) }
         } else {
+            if CommandLine.arguments.contains("--check-usb") {
+                do { _ = try USB.discover(); print("One iX2500 detected.") }
+                catch { print("USB discovery failed or device count differs from one."); exit(1) }
+                return
+            }
             ScannerApp.main()
         }
     }
