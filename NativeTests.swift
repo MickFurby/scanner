@@ -148,12 +148,20 @@ func testPreviewWindow() async throws {
     view.frame = bounds
     window.contentView = view
     window.setContentSize(bounds.size)
-    window.setFrameOrigin(NSPoint(x: -10000, y: -10000))
+    // Keep the preview inside the virtual display on hosted Macs. An
+    // offscreen window can be occluded before AppKit draws the scroll view.
+    if ProcessInfo.processInfo.environment["CI"] == "true" {
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+    } else {
+        window.setFrameOrigin(NSPoint(x: -10000, y: -10000))
+    }
     window.orderFrontRegardless()
 
     // Sample the app's own generated content, never the desktop.
     func orangeVisible() throws -> Bool {
         view.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
         guard let bitmap = view.bitmapImageRepForCachingDisplay(in: bounds) else { throw Failure.verification }
         view.cacheDisplay(in: bounds, to: bitmap)
         var hits = 0
@@ -167,7 +175,7 @@ func testPreviewWindow() async throws {
         return hits > 15
     }
     var consecutive = 0
-    for _ in 0..<25 {
+    for _ in 0..<50 {
         try await Task.sleep(nanoseconds: 200_000_000)
         consecutive = try orangeVisible() ? consecutive + 1 : 0
         if consecutive == 4 {
